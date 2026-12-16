@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { playbook, whatHappened, whyItMatters } from '../lib/copy'
 import { useStore } from '../lib/store'
 import type { Dimension } from '../lib/types'
+import { LogForm, Timeline } from './LogAndHistory'
 import { Avatar, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
 
 const DIM_LABEL: Record<Dimension, string> = { urgency: 'Urgency', intent: 'Intent', impact: 'Commercial impact' }
@@ -154,7 +155,12 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
             </span>
           </p>
         </Section>
-        <div id="panel-extra" />
+
+        {/* 8. Log your action */}
+        <Section n={8} title="Log your action"><LogForm row={row} /></Section>
+
+        {/* 9. History timeline */}
+        <Section n={9} title={`History (${row.history.length})`}><Timeline row={row} /></Section>
       </div>
     </div>
   )
