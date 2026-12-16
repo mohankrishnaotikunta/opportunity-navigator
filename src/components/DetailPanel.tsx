@@ -4,6 +4,10 @@ import { playbook, whatHappened, whyItMatters } from '../lib/copy'
 import { useStore } from '../lib/store'
 import type { Dimension } from '../lib/types'
 import { EmailButton, QuoteButton } from './QuoteAndEmail'
+import { ThreadView, SIMULATED_NOTE } from './Chat'
+import { EscalateButton, EscalationBanner } from './Escalation'
+import { ScoreBreakdown } from './ScoreBreakdown'
+import { portfolioAverages } from '../lib/analytics'
 import { LogForm, Timeline } from './LogAndHistory'
 import { DENIED_REASON } from '../lib/permissions'
 import { Avatar, Gate, LiveDot, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
@@ -58,6 +62,7 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
   const c = a.customer
   const pb = playbook(a)
   const total = (d: Dimension) => a.hits.filter((h) => h.dimension === d).reduce((s, h) => s + h.points, 0)
+  const averages = portfolioAverages(rows.map((r) => r.analysis))
   const wTotal = weights.urgency + weights.intent + weights.impact
 
   return (
@@ -108,6 +113,8 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
             <button ref={closeRef} type="button" onClick={onClose} aria-label="Close details" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button>
           </div>
         </header>
+
+        <EscalationBanner row={row} />
 
         {/* 2. What happened */}
         <Section n={2} title="What happened"><p className="text-sm leading-relaxed text-slate-800">{whatHappened(a)}</p></Section>
@@ -175,6 +182,8 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
               Blend: {Math.round((weights.urgency / wTotal) * 100)}% urgency, {Math.round((weights.intent / wTotal) * 100)}% intent, {Math.round((weights.impact / wTotal) * 100)}% impact. High is 55+, Medium is 35+.
             </span>
           </p>
+          <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Score breakdown vs portfolio average</h4>
+          <div className="mt-2"><ScoreBreakdown analysis={a} averages={averages} /></div>
         </Section>
 
         {/* 7. Action buttons */}
@@ -182,6 +191,7 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
           <div className="space-y-3">
             <EmailButton row={row} />
             <QuoteButton row={row} />
+            <EscalateButton row={row} />
           </div>
         </Section>
 
@@ -190,6 +200,12 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
 
         {/* 9. History timeline */}
         <Section n={9} title={`History (${row.history.length})`}><Timeline row={row} /></Section>
+
+        {/* 10. Team thread */}
+        <Section n={10} title="Team thread">
+          <p className="mb-2 text-xs text-amber-800">{SIMULATED_NOTE}</p>
+          <ThreadView threadId={c.id} height="h-64" />
+        </Section>
       </div>
     </div>
   )

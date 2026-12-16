@@ -1,15 +1,34 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
+import { SYSTEM_SENDER } from './constants'
+import { activeEscalation, respond, type EscalationAction } from './escalation'
+import { getLead, parseMentions, unreadByThread, unreadTotal } from './messaging'
 import { PERMISSIONS, type Permissions } from './permissions'
-import { createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
+import { createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
 import { analyzeCustomer } from './scoring'
 import { deriveStatus, lastTouch } from './status'
-import type { Analysis, Assignment, EngagementStatus, HistoryEntry, HistoryType, Staff, Weights } from './types'
+import type {
+  Analysis,
+  Assignment,
+  EngagementStatus,
+  Escalation,
+  EscalationReason,
+  EscalationUrgency,
+  HistoryEntry,
+  HistoryType,
+  Message,
+  Staff,
+  Weights,
+} from './types'
 
 const STORAGE_KEY = 'opportunity-navigator:v1'
 
 type Action =
-  | { type: 'log'; entry: HistoryEntry }
-  | { type: 'reassign'; customerId: string; toRepId: string; entry: HistoryEntry; assignedAt: string }
+  | { type: 'log'; entry: HistoryEntry; messages: Message[] }
+  | { type: 'reassign'; customerId: string; toRepId: string; entry: HistoryEntry; assignedAt: string; messages: Message[] }
+  | { type: 'escalate'; escalation: Escalation; assignment: Assignment; entry: HistoryEntry; messages: Message[] }
+  | { type: 'respond'; escalation: Escalation; assignment?: Assignment; entry: HistoryEntry; messages: Message[] }
+  | { type: 'post'; message: Message }
+  | { type: 'read'; userId: string; threadId: string; at: string }
   | { type: 'setUser'; userId: string }
   | { type: 'setWeights'; weights: Weights }
   | { type: 'replace'; state: PersistedState }
@@ -17,13 +36,34 @@ type Action =
 function reducer(state: PersistedState, a: Action): PersistedState {
   switch (a.type) {
     case 'log':
-      return { ...state, history: [...state.history, a.entry] } // append-only
+      return { ...state, history: [...state.history, a.entry], messages: [...state.messages, ...a.messages] } // append-only
     case 'reassign':
       return {
         ...state,
         history: [...state.history, a.entry],
+        messages: [...state.messages, ...a.messages],
         assignments: { ...state.assignments, [a.customerId]: { repId: a.toRepId, assignedAt: a.assignedAt } },
       }
+    case 'escalate':
+      return {
+        ...state,
+        history: [...state.history, a.entry],
+        messages: [...state.messages, ...a.messages],
+        escalations: [...state.escalations, a.escalation],
+        assignments: { ...state.assignments, [a.escalation.customerId]: a.assignment },
+      }
+    case 'respond':
+      return {
+        ...state,
+        history: [...state.history, a.entry],
+        messages: [...state.messages, ...a.messages],
+        escalations: state.escalations.map((e) => (e.id === a.escalation.id ? a.escalation : e)),
+        assignments: a.assignment ? { ...state.assignments, [a.escalation.customerId]: a.assignment } : state.assignments,
+      }
+    case 'post':
+      return { ...state, messages: [...state.messages, a.message] }
+    case 'read':
+      return { ...state, reads: { ...state.reads, [a.userId]: { ...state.reads[a.userId], [a.threadId]: a.at } } }
     case 'setUser':
       return { ...state, currentUserId: a.userId }
     case 'setWeights':
@@ -38,7 +78,15 @@ function load(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState
-      if (parsed.version === 1 && Array.isArray(parsed.history) && parsed.assignments && parsed.weights) return parsed
+      if (parsed.version === 1 && Array.isArray(parsed.history) && parsed.assignments && parsed.weights) {
+        // State saved before messaging and escalation existed: fill in the new parts.
+        return {
+          ...parsed,
+          messages: Array.isArray(parsed.messages) ? parsed.messages : createSeedMessages(),
+          escalations: Array.isArray(parsed.escalations) ? parsed.escalations : [],
+          reads: parsed.reads ?? {},
+        }
+      }
     }
   } catch {
     /* fall through to seed */
@@ -53,6 +101,10 @@ export interface Row {
   status: EngagementStatus
   history: HistoryEntry[] // newest first
   lastTouch?: HistoryEntry
+  /** The open (Pending or Accepted) escalation, if any. */
+  escalation?: Escalation
+  /** Who raised the open escalation. */
+  raisedBy?: Staff
 }
 
 interface Store {
@@ -60,18 +112,39 @@ interface Store {
   user: Staff
   can: Permissions
   staff: Staff[]
+  lead: Staff
   weights: Weights
   rows: Row[]
   history: HistoryEntry[] // newest first, all customers
+  assignments: Record<string, Assignment>
+  escalations: Escalation[] // newest first
+  messages: Message[] // oldest first
+  unread: { total: number; byThread: Record<string, number> }
+  /** Escalations waiting for the lead's first response. */
+  pendingEscalations: number
   getStaff: (id: string) => Staff
   logAction: (customerId: string, type: HistoryType, note: string, followUpDate?: string) => boolean
   reassign: (customerId: string, toRepId: string) => boolean
+  escalate: (customerId: string, reason: EscalationReason, urgency: EscalationUrgency, note: string) => boolean
+  respondToEscalation: (escalationId: string, action: EscalationAction, note: string) => boolean
+  postMessage: (threadId: string, text: string) => boolean
+  markThreadRead: (threadId: string) => void
   setUser: (id: string) => void
   setWeights: (w: Weights) => void
   resetDemo: () => void
 }
 
 const Ctx = createContext<Store | null>(null)
+
+const sysMessage = (threadId: string, actorId: string, text: string, mentions: string[] = []): Message => ({
+  id: crypto.randomUUID(),
+  threadId,
+  senderId: SYSTEM_SENDER,
+  actorId,
+  text,
+  at: new Date().toISOString(),
+  mentions,
+})
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, load)
@@ -89,7 +162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const t = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(t)
   }, [])
-  // Live updates across tabs.
+  // Cross-tab sync: the "live" feel of this demo. It is the same browser only, not multi-user.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
@@ -107,24 +180,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const getStaff = useCallback((id: string) => STAFF.find((s) => s.id === id) ?? STAFF[0], [])
   const user = getStaff(state.currentUserId)
   const can = PERMISSIONS[user.role]
+  const lead = getLead(STAFF)
 
   const history = useMemo(() => [...state.history].sort((a, b) => b.at.localeCompare(a.at)), [state.history])
+  const escalations = useMemo(() => [...state.escalations].sort((a, b) => b.at.localeCompare(a.at)), [state.escalations])
 
   const rows = useMemo<Row[]>(() => {
     return SEED_CUSTOMERS.map((c) => {
       const analysis = analyzeCustomer(c, state.weights)
       const assignment = state.assignments[c.id]
       const h = history.filter((e) => e.customerId === c.id)
+      const escalation = activeEscalation(state.escalations, c.id)
       return {
         analysis,
         assignment,
         rep: getStaff(assignment.repId),
-        status: deriveStatus(h, assignment.assignedAt, now),
+        status: deriveStatus(h, assignment.assignedAt, now, escalation),
         history: h,
         lastTouch: lastTouch(h),
+        escalation,
+        raisedBy: escalation ? getStaff(escalation.raisedBy) : undefined,
       }
     }).sort((a, b) => b.analysis.scores.overall - a.analysis.scores.overall)
-  }, [state.weights, state.assignments, history, now, getStaff])
+  }, [state.weights, state.assignments, state.escalations, history, now, getStaff])
+
+  // Customer threads that matter to the active user: accounts they own, or escalations they raised or lead.
+  const involved = useMemo(() => {
+    const ids = new Set<string>()
+    for (const [id, a] of Object.entries(state.assignments)) if (a.repId === user.id) ids.add(id)
+    for (const e of state.escalations) if (e.raisedBy === user.id || e.leadId === user.id) ids.add(e.customerId)
+    return ids
+  }, [state.assignments, state.escalations, user.id])
+
+  const unread = useMemo(() => {
+    const byThread = unreadByThread(state.messages, user.id, state.reads[user.id] ?? {}, involved)
+    return { byThread, total: unreadTotal(byThread) }
+  }, [state.messages, state.reads, user.id, involved])
+
+  const pendingEscalations = state.escalations.filter((e) => e.status === 'Pending').length
 
   const logAction: Store['logAction'] = useCallback(
     (customerId, type, note, followUpDate) => {
@@ -138,11 +231,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         followUpDate: followUpDate || undefined,
         at: new Date().toISOString(),
       }
-      dispatch({ type: 'log', entry })
+      const text = type === 'Quote opened' ? `${user.name} opened the Instant Quote form.` : `${user.name} logged: ${type}${entry.note ? ` (${entry.note})` : ''}.`
+      dispatch({ type: 'log', entry, messages: [sysMessage(customerId, user.id, text)] })
       setNow(Date.now())
       return true
     },
-    [can.log, user.id],
+    [can.log, user.id, user.name],
   )
 
   const reassign: Store['reassign'] = useCallback(
@@ -156,11 +250,112 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         toRepId,
         assignedAt: at,
         entry: { id: crypto.randomUUID(), customerId, staffId: user.id, type: 'Reassigned', note: '', at, fromRepId: from.repId, toRepId },
+        messages: [sysMessage(customerId, user.id, `${user.name} reassigned this account from ${getStaff(from.repId).name} to ${getStaff(toRepId).name}.`, [toRepId])],
       })
       setNow(Date.now())
       return true
     },
-    [can.reassign, state.assignments, user.id],
+    [can.reassign, state.assignments, user.id, user.name, getStaff],
+  )
+
+  const escalate: Store['escalate'] = useCallback(
+    (customerId, reason, urgency, note) => {
+      const current = state.assignments[customerId]
+      if (!can.escalate || !current || !note.trim() || activeEscalation(state.escalations, customerId)) return false
+      const at = new Date().toISOString()
+      const escalation: Escalation = {
+        id: crypto.randomUUID(),
+        customerId,
+        raisedBy: user.id,
+        originalRepId: current.repId,
+        leadId: lead.id,
+        reason,
+        urgency,
+        note: note.trim(),
+        at,
+        status: 'Pending',
+      }
+      dispatch({
+        type: 'escalate',
+        escalation,
+        assignment: { repId: lead.id, assignedAt: at },
+        entry: {
+          id: crypto.randomUUID(),
+          customerId,
+          staffId: user.id,
+          type: 'Escalated',
+          note: `${reason} (${urgency}): ${escalation.note}`,
+          at,
+          fromRepId: current.repId,
+          toRepId: lead.id,
+          escalationId: escalation.id,
+        },
+        messages: [sysMessage(customerId, user.id, `${user.name} escalated this account to ${lead.name}. Reason: ${reason}. Urgency: ${urgency}. ${escalation.note}`, [lead.id])],
+      })
+      setNow(Date.now())
+      return true
+    },
+    [can.escalate, state.assignments, state.escalations, user.id, user.name, lead],
+  )
+
+  const respondToEscalation: Store['respondToEscalation'] = useCallback(
+    (escalationId, action, note) => {
+      const e = state.escalations.find((x) => x.id === escalationId)
+      if (!can.manageEscalations || !e) return false
+      const updated = respond(e, action, user.id, note, Date.now())
+      if (!updated) return false
+      const at = updated.respondedAt!
+      const back = action !== 'accept'
+      const type = action === 'accept' ? 'Escalation accepted' : action === 'sendBack' ? 'Sent back with guidance' : 'Escalation resolved'
+      const original = getStaff(e.originalRepId)
+      const text =
+        action === 'accept'
+          ? `${user.name} accepted the escalation.`
+          : action === 'sendBack'
+            ? `${user.name} sent this back to ${original.name} with guidance: ${updated.responseNote}`
+            : `${user.name} resolved the escalation: ${updated.responseNote}. The account returns to ${original.name}.`
+      dispatch({
+        type: 'respond',
+        escalation: updated,
+        assignment: back ? { repId: e.originalRepId, assignedAt: at } : undefined,
+        entry: {
+          id: crypto.randomUUID(),
+          customerId: e.customerId,
+          staffId: user.id,
+          type,
+          note: updated.responseNote ?? '',
+          at,
+          fromRepId: back ? user.id : undefined,
+          toRepId: back ? e.originalRepId : undefined,
+          escalationId: e.id,
+        },
+        messages: [sysMessage(e.customerId, user.id, text, [e.raisedBy, e.originalRepId])],
+      })
+      setNow(Date.now())
+      return true
+    },
+    [can.manageEscalations, state.escalations, user.id, user.name, getStaff],
+  )
+
+  const postMessage: Store['postMessage'] = useCallback(
+    (threadId, text) => {
+      const body = text.trim()
+      if (!can.message || !body) return false
+      dispatch({
+        type: 'post',
+        message: { id: crypto.randomUUID(), threadId, senderId: user.id, text: body, at: new Date().toISOString(), mentions: parseMentions(body, STAFF) },
+      })
+      return true
+    },
+    [can.message, user.id],
+  )
+
+  const markThreadRead = useCallback(
+    (threadId: string) => {
+      if (!unread.byThread[threadId]) return // nothing new: avoids a render loop
+      dispatch({ type: 'read', userId: user.id, threadId, at: new Date().toISOString() })
+    },
+    [unread.byThread, user.id],
   )
 
   const store: Store = {
@@ -168,17 +363,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     user,
     can,
     staff: STAFF,
+    lead,
     weights: state.weights,
     rows,
     history,
+    assignments: state.assignments,
+    escalations,
+    messages: state.messages,
+    unread,
+    pendingEscalations,
     getStaff,
     logAction,
     reassign,
+    escalate,
+    respondToEscalation,
+    postMessage,
+    markThreadRead,
     setUser: (id) => dispatch({ type: 'setUser', userId: id }),
     setWeights: (weights) => {
       if (can.editWeights) dispatch({ type: 'setWeights', weights })
     },
     resetDemo: () => {
+      // Replaces everything, including messages, read state and escalations.
       dispatch({ type: 'replace', state: { ...createSeedState(), currentUserId: state.currentUserId } })
       setNow(Date.now())
     },
@@ -192,7 +398,12 @@ export function useStore(): Store {
   return s
 }
 
-export const historyText = (e: HistoryEntry, getStaff: (id: string) => Staff) =>
-  e.type === 'Reassigned'
-    ? `Reassigned from ${getStaff(e.fromRepId!).name} to ${getStaff(e.toRepId!).name}`
-    : e.type
+export const historyText = (e: HistoryEntry, getStaff: (id: string) => Staff) => {
+  if (e.type === 'Reassigned') return `Reassigned from ${getStaff(e.fromRepId!).name} to ${getStaff(e.toRepId!).name}`
+  if (e.escalationId && e.toRepId) {
+    if (e.type === 'Escalated') return `Escalated to ${getStaff(e.toRepId).name}`
+    if (e.type === 'Sent back with guidance') return `Sent back to ${getStaff(e.toRepId).name} with guidance`
+  }
+  if (e.type === 'Escalation resolved' && e.toRepId) return `Escalation resolved, returned to ${getStaff(e.toRepId).name}`
+  return e.type
+}

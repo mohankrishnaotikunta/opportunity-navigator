@@ -77,7 +77,7 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
         <label className="text-xs font-medium text-slate-600">Action type
           <select className={sel} value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">All actions</option>
-            {[...ACTION_TYPES, 'Quote opened', 'Reassigned'].map((t) => <option key={t}>{t}</option>)}
+            {[...ACTION_TYPES, 'Quote opened', 'Reassigned', 'Escalation accepted', 'Sent back with guidance', 'Escalation resolved'].map((t) => <option key={t}>{t}</option>)}
           </select></label>
         {(staffId || customerId || type) && <button type="button" className={btnSecondary} onClick={() => { setStaffId(''); setCustomerId(''); setType('') }}>Clear filters</button>}
         <p className="ml-auto text-sm text-slate-600" aria-live="polite">{filtered.length} of {history.length} entries</p>

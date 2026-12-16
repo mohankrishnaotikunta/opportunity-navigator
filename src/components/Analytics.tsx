@@ -1,0 +1,263 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import {
+  Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
+} from 'recharts'
+import {
+  funnel, generateInsights, maintenanceCoverage, pct, portfolioAverages, quadrantOf, signalMix, stakeByType, teamPerformance, versionHealth,
+} from '../lib/analytics'
+import { shortName } from '../lib/copy'
+import { useStore } from '../lib/store'
+import { urgencyColor } from './charts'
+import { ScoreBreakdown } from './ScoreBreakdown'
+
+const axis = { fontSize: 12, fill: '#475569' }
+const PROXY = 'licenses at stake (proxy for revenue)'
+
+function Card({ title, caption, summary, children, wide }: { title: string; caption: string; summary: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <section className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${wide ? 'lg:col-span-2' : ''}`}>
+      <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+      <p className="mt-1 text-sm text-slate-700"><span className="font-semibold">So what: </span>{caption}</p>
+      <div role="img" aria-label={`${title}. ${summary}`}>{children}</div>
+    </section>
+  )
+}
+
+export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
+  const { rows, can, staff, history, assignments, escalations } = useStore()
+  const analyses = useMemo(() => rows.map((r) => r.analysis), [rows])
+  const [pick, setPick] = useState('')
+  const picked = analyses.find((a) => a.customer.id === pick) ?? analyses[0]
+
+  const total = analyses.reduce((s, a) => s + a.customer.licenses, 0)
+  const cov = maintenanceCoverage(analyses)
+  const vh = versionHealth(analyses)
+  const stake = stakeByType(rows)
+  const signals = signalMix(analyses)
+  const fn = funnel(rows)
+  const avgs = portfolioAverages(analyses)
+  const insights = generateInsights(rows)
+  const team = teamPerformance({ staff, history, assignments, escalations, statuses: Object.fromEntries(rows.map((r) => [r.analysis.customer.id, r.status])) })
+
+  const points = analyses.map((a) => ({
+    id: a.customer.id, name: a.customer.name, short: shortName(a.customer.name),
+    x: a.scores.intent, y: a.scores.impact, z: a.customer.licenses, u: a.scores.urgency, q: quadrantOf(a.scores.intent, a.scores.impact),
+  }))
+  const actNow = points.filter((p) => p.q === 'Act now')
+
+  const worstProduct = [...cov.byProduct].sort((a, b) => b.uncovered - a.uncovered)[0]
+  const outdatedLic = vh.totals.Behind + vh.totals['Major-behind'] + vh.totals['End-of-life']
+  const silent = signals.find((s) => s.signal === 'Silent')?.count ?? 0
+  const intent = signals.find((s) => s.signal === 'Intent')?.count ?? 0
+  const slowest = [...team].filter((t) => t.avgDaysToFirstTouch !== null).sort((a, b) => b.avgDaysToFirstTouch! - a.avgDaysToFirstTouch!)[0]
+  const topRule = picked ? [...picked.hits].sort((a, b) => b.points - a.points)[0] : undefined
+
+  const tip = { contentStyle: { borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 } }
+  const h = (n: number) => ({ height: n })
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Analytics</h1>
+        <p className="text-sm text-slate-600">
+          Everything here is computed from the seven customers in the brief. Licenses are used as the stand-in for commercial size: {PROXY}. No revenue figures exist in the data.
+        </p>
+      </div>
+
+      <section aria-labelledby="insights-h" className="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+        <h2 id="insights-h" className="text-sm font-semibold text-indigo-900">Key insights</h2>
+        {insights.length === 0 ? <p className="mt-2 text-sm text-slate-600">No data to analyse.</p> : (
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-800">{insights.map((t) => <li key={t}>{t}</li>)}</ul>
+        )}
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card
+          title="Maintenance coverage by product (licenses)"
+          caption={`${pct(cov.uncovered, cov.total)}% of licenses (${cov.uncovered} of ${cov.total}) have no maintenance, most of them on ${worstProduct.product}.`}
+          summary={cov.byProduct.map((p) => `${p.product}: ${p.covered} covered, ${p.uncovered} not covered`).join('; ')}
+        >
+          <div style={h(220)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cov.byProduct} layout="vertical" margin={{ left: 8, right: 16 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" tick={axis} allowDecimals={false} />
+                <YAxis type="category" dataKey="product" width={110} tick={axis} />
+                <Tooltip {...tip} />
+                <Legend />
+                <Bar dataKey="covered" name="Covered" stackId="a" fill="#059669" />
+                <Bar dataKey="uncovered" name="No maintenance" stackId="a" fill="#be123c" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card
+          title="Version health by product (licenses)"
+          caption={`${outdatedLic} of ${total} licenses are not on the latest version, and ${vh.totals['End-of-life']} are on an end-of-life product.`}
+          summary={vh.byProduct.map((p) => `${p.product}: current ${p.Current}, behind ${p.Behind}, major-behind ${p['Major-behind']}, end-of-life ${p['End-of-life']}`).join('; ')}
+        >
+          <div style={h(220)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={vh.byProduct} layout="vertical" margin={{ left: 8, right: 16 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" tick={axis} allowDecimals={false} />
+                <YAxis type="category" dataKey="product" width={110} tick={axis} />
+                <Tooltip {...tip} />
+                <Legend />
+                <Bar dataKey="Current" stackId="a" fill="#059669" />
+                <Bar dataKey="Behind" stackId="a" fill="#d97706" />
+                <Bar dataKey="Major-behind" stackId="a" fill="#dc2626" />
+                <Bar dataKey="End-of-life" stackId="a" fill="#475569" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card
+          title={`By opportunity type: ${PROXY}`}
+          caption={stake[0] ? `${stake[0].type} is the largest pool with ${stake[0].licenses} licenses across ${stake[0].customers} customer${stake[0].customers === 1 ? '' : 's'}.` : 'No open opportunities.'}
+          summary={stake.map((s) => `${s.type}: ${s.licenses} licenses`).join('; ') || 'No data'}
+        >
+          {stake.length === 0 ? <p className="py-10 text-center text-sm text-slate-500">All customers are closed.</p> : (
+            <div style={h(260)}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={stake} layout="vertical" margin={{ left: 8, right: 24 }} accessibilityLayer={false}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis type="number" tick={axis} allowDecimals={false} />
+                  <YAxis type="category" dataKey="type" width={120} tick={axis} />
+                  <Tooltip {...tip} formatter={(v) => [`${v} licenses`, 'At stake']} />
+                  <Bar dataKey="licenses" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="licenses" position="right" fontSize={12} fill="#334155" /></Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Card>
+
+        <Card
+          title="Signal mix (customers)"
+          caption={`${silent} customer${silent === 1 ? ' is' : 's are'} silent and ${intent} ${intent === 1 ? 'is' : 'are'} showing buying intent, so some outreach must start without a trigger.`}
+          summary={signals.map((s) => `${s.signal}: ${s.count}`).join('; ')}
+        >
+          <div style={h(260)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={signals} margin={{ right: 8 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="signal" tick={axis} interval={0} />
+                <YAxis allowDecimals={false} tick={axis} />
+                <Tooltip {...tip} formatter={(v) => [`${v} customer${v === 1 ? '' : 's'}`, 'Count']} />
+                <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]}><LabelList dataKey="count" position="top" fontSize={12} fill="#334155" /></Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card
+          wide
+          title="Priority matrix"
+          caption={actNow.length ? `${actNow.length} customer${actNow.length === 1 ? ' is' : 's are'} in "Act now": ${actNow.map((p) => p.short).join(', ')}.` : 'Nobody is in "Act now".'}
+          summary={points.map((p) => `${p.name}: ${p.q}, intent ${p.x}, impact ${p.y}, ${p.z} licenses, urgency ${p.u}`).join('; ')}
+        >
+          <p className="mt-1 text-xs text-slate-500">X = intent, Y = commercial impact, bubble size = licenses, colour = urgency (red high, amber medium, slate low). Click a bubble to open it.</p>
+          <div style={h(460)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 16, right: 32, bottom: 28, left: 8 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <ReferenceArea x1={50} x2={110} y1={50} y2={125} fill="#fee2e2" fillOpacity={0.35} label={{ value: 'Act now', position: 'insideTopRight', fill: '#991b1b', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={-10} x2={50} y1={50} y2={125} fill="#e0e7ff" fillOpacity={0.35} label={{ value: 'Protect', position: 'insideTopLeft', fill: '#3730a3', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={50} x2={110} y1={-10} y2={50} fill="#f1f5f9" fillOpacity={0.6} label={{ value: 'Nurture', position: 'insideBottomRight', fill: '#334155', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={-10} x2={50} y1={-10} y2={50} fill="#f8fafc" fillOpacity={0.6} label={{ value: 'Monitor', position: 'insideBottomLeft', fill: '#334155', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceLine x={50} stroke="#94a3b8" strokeDasharray="4 4" />
+                <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="4 4" />
+                <XAxis type="number" dataKey="x" domain={[-10, 110]} ticks={[0, 25, 50, 75, 100]} name="Intent" tick={axis} label={{ value: 'Intent →', position: 'insideBottom', offset: -16, fill: '#475569', fontSize: 12 }} />
+                <YAxis type="number" dataKey="y" domain={[-10, 125]} ticks={[0, 25, 50, 75, 100]} name="Impact" tick={axis} label={{ value: 'Commercial impact →', angle: -90, position: 'insideLeft', fill: '#475569', fontSize: 12 }} />
+                <ZAxis type="number" dataKey="z" range={[500, 3000]} name="Licenses" />
+                <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ payload }) => {
+                  const p = payload?.[0]?.payload
+                  if (!p) return null
+                  return <div className="rounded-lg border border-slate-200 bg-white p-2 text-xs shadow"><div className="font-semibold text-slate-900">{p.name} · {p.q}</div><div>Intent {p.x} · Impact {p.y}</div><div>{p.z} licenses · Urgency {p.u}</div></div>
+                }} />
+                <Scatter data={points} cursor="pointer" onClick={(d) => { const id = (d as unknown as { payload?: { id?: string } })?.payload?.id; if (id) onOpen(id) }}>
+                  {points.map((p) => <Cell key={p.id} fill={urgencyColor(p.u)} fillOpacity={0.75} stroke={urgencyColor(p.u)} />)}
+                  <LabelList dataKey="short" position="top" offset={14} fontSize={12} fill="#0f172a" />
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <Card
+          title="Funnel from logged actions (customers)"
+          caption={`${fn.stages[1].count} of ${fn.stages[0].count} customers have been approached, ${fn.stages[2].count} reached a quote and ${fn.stages[3].count} won. ${fn.delayed} delayed, ${fn.escalated} escalated.`}
+          summary={`${fn.stages.map((s) => `${s.label}: ${s.count}`).join(', ')}. Delayed ${fn.delayed}. Escalated ${fn.escalated}.`}
+        >
+          <div style={h(220)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={fn.stages} layout="vertical" margin={{ left: 8, right: 24 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={axis} domain={[0, Math.max(1, fn.stages[0].count)]} />
+                <YAxis type="category" dataKey="label" width={100} tick={axis} />
+                <Tooltip {...tip} formatter={(v) => [`${v} customer${v === 1 ? '' : 's'}`, 'Reached']} />
+                <Bar dataKey="count" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="count" position="right" fontSize={12} fill="#334155" /></Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 flex gap-3 text-sm">
+            <span className="rounded-lg bg-rose-50 px-3 py-1 font-medium text-rose-800">Delayed: {fn.delayed}</span>
+            <span className="rounded-lg bg-violet-50 px-3 py-1 font-medium text-violet-800">Escalated: {fn.escalated}</span>
+          </div>
+        </Card>
+
+        {can.teamDashboard && (
+          <Card
+            title="Team performance"
+            caption={slowest ? `${slowest.staff.name} takes longest to first touch (${slowest.avgDaysToFirstTouch!.toFixed(1)} days on average).` : 'No first touches recorded yet.'}
+            summary={team.map((t) => `${t.staff.name}: ${t.actions} actions, ${t.delayed} delayed, ${t.escalationsRaised} escalations raised`).join('; ')}
+          >
+            <div style={h(220)}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={team.map((t) => ({ name: t.staff.name.split(' ')[0], Actions: t.actions, Delayed: t.delayed, Escalations: t.escalationsRaised }))} margin={{ left: -16, right: 8 }} accessibilityLayer={false}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis dataKey="name" tick={axis} />
+                  <YAxis allowDecimals={false} tick={axis} />
+                  <Tooltip {...tip} />
+                  <Legend />
+                  <Bar dataKey="Actions" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Delayed" fill="#be123c" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Escalations" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            <table className="mt-2 w-full text-left text-sm">
+              <caption className="sr-only">Average days from assignment to first touch, per rep</caption>
+              <thead className="text-xs uppercase tracking-wide text-slate-500"><tr><th scope="col" className="py-1">Rep</th><th scope="col">Avg days to first touch</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {team.map((t) => <tr key={t.staff.id}><td className="py-1">{t.staff.name}</td><td className="tabular-nums">{t.avgDaysToFirstTouch === null ? '—' : t.avgDaysToFirstTouch.toFixed(1)}</td></tr>)}
+              </tbody>
+            </table>
+          </Card>
+        )}
+
+        <Card
+          wide={!can.teamDashboard}
+          title="Score breakdown by customer"
+          caption={picked && topRule ? `${picked.customer.name}'s biggest single driver is "${topRule.label}" (+${topRule.points}); scores are compared with the portfolio average.` : 'No customer selected.'}
+          summary={picked ? `${picked.customer.name}: urgency ${picked.scores.urgency}, intent ${picked.scores.intent}, impact ${picked.scores.impact}` : 'No data'}
+        >
+          {picked && (
+            <>
+              <label className="mt-2 block text-xs font-medium text-slate-600">
+                Customer
+                <select className="mt-1 block rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800" value={picked.customer.id} onChange={(e) => setPick(e.target.value)}>
+                  {analyses.map((a) => <option key={a.customer.id} value={a.customer.id}>{a.customer.name}</option>)}
+                </select>
+              </label>
+              <div className="mt-3"><ScoreBreakdown analysis={picked} averages={avgs} /></div>
+            </>
+          )}
+        </Card>
+      </div>
+      {!can.teamDashboard && <p className="text-xs text-slate-500">Team performance is visible to Sales Managers and Execs.</p>}
+    </div>
+  )
+}

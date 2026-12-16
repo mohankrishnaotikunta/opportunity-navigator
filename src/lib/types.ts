@@ -106,7 +106,13 @@ export const ACTION_TYPES = [
   'Other',
 ] as const
 export type LoggableAction = (typeof ACTION_TYPES)[number]
-export type HistoryType = LoggableAction | 'Quote opened' | 'Reassigned'
+export type HistoryType =
+  | LoggableAction
+  | 'Quote opened'
+  | 'Reassigned'
+  | 'Escalation accepted'
+  | 'Sent back with guidance'
+  | 'Escalation resolved'
 
 export interface HistoryEntry {
   id: string
@@ -120,12 +126,68 @@ export interface HistoryEntry {
   at: string
   fromRepId?: string
   toRepId?: string
+  /** Set on entries written by the escalation workflow (these are not customer outreach). */
+  escalationId?: string
 }
 
-export type EngagementStatus = 'To approach' | 'Approached' | 'Follow-up due' | 'Delayed' | 'Closed / Won'
+export type EngagementStatus =
+  | 'To approach'
+  | 'Approached'
+  | 'Follow-up due'
+  | 'Delayed'
+  | 'Escalated'
+  | 'Closed / Won'
 
 export interface Assignment {
   repId: string
   /** ISO timestamp of when the account landed in this rep's queue. */
   assignedAt: string
+}
+
+// ---------- escalation ----------
+export const ESCALATION_REASONS = [
+  'Needs pricing approval',
+  'Technical issue beyond me',
+  'Large or strategic account',
+  'Customer upset or at risk',
+  'Need senior contact',
+  'Other',
+] as const
+export type EscalationReason = (typeof ESCALATION_REASONS)[number]
+export type EscalationUrgency = 'Normal' | 'Urgent'
+export type EscalationStatus = 'Pending' | 'Accepted' | 'Sent back' | 'Resolved'
+
+export interface Escalation {
+  id: string
+  customerId: string
+  /** Who raised it (shown as "raised by"). */
+  raisedBy: string
+  /** The rep who owned the account when it was escalated; it returns here on send-back or resolve. */
+  originalRepId: string
+  leadId: string
+  reason: EscalationReason
+  urgency: EscalationUrgency
+  note: string
+  /** ISO timestamp */
+  at: string
+  status: EscalationStatus
+  respondedAt?: string
+  respondedBy?: string
+  responseNote?: string
+}
+
+// ---------- messaging (simulated, local only) ----------
+export interface Message {
+  id: string
+  /** 'team' or a customer id. */
+  threadId: string
+  /** A staff id, or 'system' for auto-posted events. */
+  senderId: string
+  /** For system messages: the staff member whose action caused it (so it does not notify them). */
+  actorId?: string
+  text: string
+  /** ISO timestamp */
+  at: string
+  /** Staff ids mentioned (resolved from @name and @lead). */
+  mentions: string[]
 }

@@ -23,6 +23,7 @@ export const STATUS_COLOR: Record<EngagementStatus, string> = {
   Approached: '#a5b4fc',
   'Follow-up due': '#0891b2',
   Delayed: '#be123c',
+  Escalated: '#7c3aed',
   'Closed / Won': '#059669',
 }
 export const STATUSES = Object.keys(STATUS_COLOR) as EngagementStatus[]

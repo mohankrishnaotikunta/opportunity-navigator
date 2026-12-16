@@ -1,4 +1,6 @@
-import type { Assignment, Customer, HistoryEntry, Staff, Weights } from './types'
+import type { Assignment, Customer, Escalation, HistoryEntry, Message, Staff, Weights } from './types'
+import { TEAM_THREAD } from './constants'
+import type { LastRead } from './messaging'
 import { DEFAULT_WEIGHTS } from './constants'
 
 /** Exactly the data in the PDF. */
@@ -29,6 +31,12 @@ export interface PersistedState {
   assignments: Record<string, Assignment>
   /** Append-only. */
   history: HistoryEntry[]
+  /** Simulated team chat. Local to this browser. */
+  messages: Message[]
+  /** Escalations, newest last. */
+  escalations: Escalation[]
+  /** Per user, per thread: when they last read it. */
+  reads: Record<string, LastRead>
 }
 
 const DAY = 86_400_000
@@ -64,5 +72,35 @@ export function createSeedState(now = Date.now()): PersistedState {
     h('seed-3', 'horizon', 'marcus', 'Called', 'Spoke with their controls engineer about the support issue. They want to see upgrade options.', 1, 1),
     h('seed-4', 'summit', 'marcus', 'Emailed', 'Shared the OPC Router integration guide they asked about.', 6),
   ]
-  return { version: 1, currentUserId: 'priya', weights: { ...DEFAULT_WEIGHTS }, assignments, history }
+  return {
+    version: 1,
+    currentUserId: 'priya',
+    weights: { ...DEFAULT_WEIGHTS },
+    assignments,
+    history,
+    messages: createSeedMessages(now),
+    escalations: [],
+    reads: {},
+  }
+}
+
+/** A few realistic messages so the chat is not empty. They only reference facts already in the data. */
+export function createSeedMessages(now = Date.now()): Message[] {
+  const m = (id: string, threadId: string, senderId: string, text: string, daysAgo: number, mentions: string[] = []): Message => ({
+    id: `msg-seed-${id}`,
+    threadId,
+    senderId,
+    text,
+    at: ago(now, daysAgo),
+    mentions,
+  })
+  return [
+    m('1', TEAM_THREAD, 'dana', 'Reminder: log every call and set a follow-up date. Accounts untouched for 7 days show up as Delayed.', 2.2),
+    m('2', TEAM_THREAD, 'marcus', 'Horizon asked for technical help. Calling back today. @Jordan do you have the upgrade path notes for TOP Server V6?', 1.4, ['jordan']),
+    m('3', TEAM_THREAD, 'jordan', '@Marcus yes, I will post them in the Horizon thread.', 1.3, ['marcus']),
+    m('4', 'atlas', 'priya', 'They visited the upgrade page yesterday and have no maintenance. Calling today. @lead heads-up, this is our top scored lead.', 0.5, ['dana']),
+    m('5', 'horizon', 'marcus', 'Spoke with their controls engineer. They want to see upgrade options. Follow-up is tomorrow.', 1),
+    m('6', 'horizon', 'jordan', 'Tip: fix the support issue first, then raise maintenance and the V7 upgrade.', 0.9, []),
+    m('7', 'evergreen', 'jordan', 'Voicemail left. The follow-up date has passed, so I will try again today.', 0.6),
+  ]
 }

@@ -60,7 +60,7 @@ export function PipelineDonut({
   )
 }
 
-const urgencyColor = (u: number) => (u >= 67 ? '#dc2626' : u >= 34 ? '#d97706' : '#64748b')
+export const urgencyColor = (u: number) => (u >= 67 ? '#dc2626' : u >= 34 ? '#d97706' : '#64748b')
 
 /** 2x2 map: x = intent, y = commercial impact, size = licenses, colour = urgency. */
 export function BubbleMap({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => void }) {

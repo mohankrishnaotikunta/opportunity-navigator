@@ -2,11 +2,15 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { Avatar, btnSecondary, LiveDot } from './ui'
 
-export function Header({ hash }: { hash: string }) {
-  const { user, staff, setUser, can, resetDemo } = useStore()
+export function Header({ hash, onToggleChat, chatOpen }: { hash: string; onToggleChat: () => void; chatOpen: boolean }) {
+  const { user, staff, setUser, can, resetDemo, unread, pendingEscalations } = useStore()
   const [confirming, setConfirming] = useState(false)
   const links = [
     { href: '#/', label: 'Navigator', active: hash === '#/' || hash === '' },
+    { href: '#/analytics', label: 'Analytics', active: hash === '#/analytics' },
+    ...(can.manageEscalations || can.teamDashboard
+      ? [{ href: '#/escalations', label: 'Escalations', active: hash === '#/escalations', badge: pendingEscalations }]
+      : []),
     ...(can.teamDashboard ? [{ href: '#/team', label: 'Team', active: hash === '#/team' }] : []),
     { href: '#/activity', label: 'Activity', active: hash === '#/activity' },
     { href: `#/staff/${user.id}`, label: 'My profile', active: hash.startsWith('#/staff') },
@@ -22,11 +26,27 @@ export function Header({ hash }: { hash: string }) {
           {links.map((l) => (
             <a key={l.href} href={l.href} aria-current={l.active ? 'page' : undefined} className={`rounded-lg px-3 py-1.5 text-sm font-medium ${l.active ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100'}`}>
               {l.label}
+              {'badge' in l && l.badge ? (
+                <span aria-label={`${l.badge} pending`} className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-violet-600 px-1.5 text-xs font-bold text-white">{l.badge}</span>
+              ) : null}
             </a>
           ))}
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <LiveDot />
+          <button
+            type="button"
+            onClick={onToggleChat}
+            aria-expanded={chatOpen}
+            aria-label={`Team messages${unread.total ? `, ${unread.total} unread` : ''}`}
+            title="Team messages (simulated, local to this browser)"
+            className="relative rounded-lg border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-50"
+          >
+            <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+            {unread.total > 0 && (
+              <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">{unread.total}</span>
+            )}
+          </button>
           <div className="flex items-center gap-2">
             <Avatar staff={user} size={28} />
             <label className="text-xs text-slate-500">

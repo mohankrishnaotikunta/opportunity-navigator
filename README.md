@@ -74,27 +74,53 @@ Pure functions in `src/lib/scoring.ts` (constants in `src/lib/constants.ts`). Ea
 
 ### Engagement status (pipeline donut)
 
-Derived from the history, never stored: **To approach** (no outreach yet), **Approached**, **Follow-up due** (follow-up date is today or within 2 days), **Delayed** (untouched for more than 7 days after assignment, or a follow-up date has passed), **Closed / Won** (last action was Won or Not interested). Reassigning and opening a quote form are logged but do not count as outreach.
+Derived from the history, never stored: **To approach** (no outreach yet), **Approached**, **Follow-up due** (follow-up date is today or within 2 days), **Delayed** (untouched for more than 7 days after assignment, a follow-up date has passed, or an escalation has had no response for more than 2 days), **Escalated** (open escalation), **Closed / Won** (last action was Won or Not interested). Reassigning, opening a quote form and escalation steps are logged but do not count as outreach.
 
 ### Roles
 
 | Role | Can do |
 |---|---|
-| Sales Rep | Sees own accounts by default (toggle to all), logs actions, emails, opens quotes |
+| Sales Rep | Sees own accounts by default (toggle to all), logs actions, emails, opens quotes, escalates, messages |
 | Account Manager | Same, plus reassign accounts |
-| Sales Manager | Sees everything, Team dashboard, reassign, edit scoring weights |
-| Read-only (Exec) | Sees dashboards and activity; cannot log, email or reassign |
+| Sales Manager | Sees everything, Team dashboard, reassign, edit scoring weights; is the team lead: Escalations queue, accepts, sends back and resolves |
+| Read-only (Exec) | Sees dashboards, analytics, the escalation queue and activity; cannot log, email, reassign, escalate or post messages |
 
 Gated buttons are disabled with a tooltip that says why.
 
+## Analytics
+
+The **Analytics** page (nav item) shows, each with a one-line "so what" caption: maintenance coverage by product, version health by product, licenses at stake by opportunity type, signal mix, a priority matrix (x = intent, y = impact, size = licenses, colour = urgency, quadrants Act now / Protect / Nurture / Monitor split at 50), a funnel built from logged actions, team performance (Sales Manager and Exec only), a per-customer score breakdown (stacked rule contributions with a portfolio-average marker; also shown in the customer detail panel), and a **Key insights** box whose sentences are generated in code from the numbers (`generateInsights` in `src/lib/analytics.ts`).
+
+The data has no revenue, so **licenses are the proxy for commercial size** and are labelled "licenses at stake (proxy for revenue)". All the analytics maths is pure and tested (`src/lib/analytics.test.ts`).
+
+## Team messaging (simulated)
+
+The speech-bubble icon in the header opens a docked chat drawer with an unread badge. There is one **Team channel** plus one **thread per customer** (also shown at the bottom of the customer detail panel). Messages show sender, role badge and timestamp. `@name` (first name) and `@lead` (the Sales Manager) are highlighted and count as unread for the person mentioned. System messages are posted automatically in the customer thread for reassignment, escalation steps, quote opened and every logged action.
+
+Unread state is stored per user and per thread, so it changes when you switch user. A thread counts toward your badge if it is the team channel, a customer you own or are involved in through an escalation, or any message that mentions you. Your own messages never count.
+
+> **This is simulated.** Messages live in this browser's `localStorage` (and sync between tabs of the same browser). It is not real-time multi-user messaging, and there is no server.
+
+## Escalate to team lead
+
+- **Escalate to lead** is on every customer. Sales Reps and Account Managers can use it; other roles see it disabled with a tooltip. A customer can have one open escalation at a time.
+- The form takes a reason (Needs pricing approval, Technical issue beyond me, Large or strategic account, Customer upset or at risk, Need senior contact, Other), urgency (Normal or Urgent) and a required note.
+- On submit: the customer's status becomes **Escalated**, it is assigned to the team lead (the Sales Manager), the original rep stays visible as "raised by", a system message is posted in the customer thread, a history entry is written, and the lead's **Escalations** nav item shows a badge.
+- The lead's **Escalations queue** (Sales Manager; Execs can view it read-only) lists customer, reason, urgency, raised by, age and the three scores, urgent first. Actions: **Accept**, **Send back with guidance** (note required, account returns to the original rep) and **Resolve** (note required; the account also returns to the original rep). Each step is logged in history and posted to the thread. The same controls appear in the customer panel.
+- Escalated customers get a badge on their card and are counted in the summary strip, the donut and the funnel. A **Pending** escalation with no response after 2 days counts as **Delayed**; an accepted one does not.
+- The older "Escalated" option in the log-action dropdown is unchanged: it is just a logged note and does not start this workflow.
+
 ## Project layout
 
-- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
+- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
 - `src/components/` UI
 - Tests: `src/lib/*.test.ts`
 
 ## Known limitations
 
+- **Messaging is simulated.** Chat, unread counts and escalation notifications work inside one browser only; two real people on two machines would not see each other's messages.
+- **Escalation notifications are badges only.** There is no email or push notification, and there is a single team lead (the Sales Manager).
+- **Analytics rely on seven customers.** Team metrics (for example average days to first touch) are based on very few events and use each account's current owner, so an escalation resets the clock.
 - **Frontend only.** "Live" means the UI updates instantly and syncs across tabs of the same browser through `localStorage`; there is no server, so other people's browsers do not see changes.
 - **Simulated login and roles.** Permissions are enforced in the UI only.
 - **Few signals.** The only behaviour signal per customer is one line of text from the PDF, parsed with simple patterns. Signal age is only known for "yesterday". Trial downloads have no date, so they score lower on urgency than they might deserve.

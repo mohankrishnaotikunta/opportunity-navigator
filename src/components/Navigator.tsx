@@ -17,16 +17,18 @@ function SummaryStrip({ rows }: { rows: Row[] }) {
   const unprotected = rows.filter((r) => r.analysis.maintenanceGap).reduce((s, r) => s + r.analysis.customer.licenses, 0)
   const outdated = rows.filter((r) => r.analysis.versionStatus !== 'Current').length
   const timeSensitive = open.filter((r) => r.analysis.timeSensitive).length
+  const escalated = rows.filter((r) => !!r.escalation).length
   const atStake = open.filter((r) => r.analysis.priority !== 'Low').reduce((s, r) => s + r.analysis.customer.licenses, 0)
   const tiles = [
     { label: 'Customers needing action now', value: needAction, hint: 'High priority and not yet closed' },
     { label: 'Licenses with no maintenance', value: unprotected, hint: 'Licenses on customers whose maintenance is inactive' },
     { label: 'Accounts on outdated or EOL versions', value: outdated, hint: 'Behind the latest version, or on an end-of-life product' },
     { label: 'Time-sensitive triggers', value: timeSensitive, hint: 'Renewal within 30 days, open support request, or a very fresh intent signal' },
-    { label: 'Licenses at stake', value: atStake, hint: 'Licenses on open High and Medium priority opportunities' },
+    { label: 'Licenses at stake (proxy for revenue)', value: atStake, hint: 'Licenses on open High and Medium priority opportunities. Licenses stand in for revenue, which is not in the data.' },
+    { label: 'Escalated to the team lead', value: escalated, hint: 'Customers with an open escalation, including ones waiting more than 2 days for a response' },
   ]
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+    <section aria-label="Summary" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
       {tiles.map((t) => (
         <div key={t.label} title={t.hint} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="text-3xl font-bold tabular-nums text-slate-900">{t.value}</div>
@@ -47,6 +49,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <PriorityBadge priority={a.priority} score={a.scores.overall} />
         <TypeBadge type={a.opportunityType} />
+        {row.escalation && <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-inset ring-violet-200">⚑ Escalated</span>}
         <span className="ml-auto"><StatusChip status={row.status} /></span>
       </div>
       <div className="mt-2">
@@ -63,6 +66,11 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
         <ScoreBar label="Intent" value={a.scores.intent} compact />
         <ScoreBar label="Impact" value={a.scores.impact} compact />
       </div>
+      {row.escalation && (
+        <p className="mt-3 rounded-md bg-violet-50 px-2.5 py-1.5 text-xs text-violet-900">
+          <span className="font-semibold">Escalated</span> to {row.rep.name}, raised by {row.raisedBy?.name}: {row.escalation.reason}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <div className="flex items-center gap-2 text-xs text-slate-500">
           <Avatar staff={row.rep} />
@@ -130,7 +138,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
               Status
               <select className={`${sel} mt-1 block`} value={status ?? ''} onChange={(e) => setStatus((e.target.value || null) as EngagementStatus | null)}>
                 <option value="">All statuses</option>
-                {(['To approach', 'Approached', 'Follow-up due', 'Delayed', 'Closed / Won'] as const).map((s) => <option key={s}>{s}</option>)}
+                {(['To approach', 'Approached', 'Follow-up due', 'Delayed', 'Escalated', 'Closed / Won'] as const).map((s) => <option key={s}>{s}</option>)}
               </select>
             </label>
             <label className="text-xs font-medium text-slate-600">

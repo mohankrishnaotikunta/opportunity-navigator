@@ -1,5 +1,6 @@
 import { DELAYED_AFTER_DAYS, FOLLOW_UP_SOON_DAYS } from './constants'
-import type { EngagementStatus, HistoryEntry } from './types'
+import { escalationDisplayStatus } from './escalation'
+import type { EngagementStatus, Escalation, HistoryEntry } from './types'
 
 const DAY = 86_400_000
 const startOfDay = (t: number) => {
@@ -14,9 +15,17 @@ const parseDate = (s: string) => {
 }
 
 /** Entries that represent real contact work (reassigning or opening a quote form is not outreach). */
-export const isTouch = (e: HistoryEntry) => e.type !== 'Reassigned' && e.type !== 'Quote opened'
+export const isTouch = (e: HistoryEntry) => e.type !== 'Reassigned' && e.type !== 'Quote opened' && !e.escalationId
 
-export function deriveStatus(history: HistoryEntry[], assignedAt: string, now: number): EngagementStatus {
+export function deriveStatus(
+  history: HistoryEntry[],
+  assignedAt: string,
+  now: number,
+  activeEscalation?: Escalation,
+): EngagementStatus {
+  // An open escalation wins: Escalated, or Delayed when the lead has not responded within 2 days.
+  const esc = escalationDisplayStatus(activeEscalation, now)
+  if (esc) return esc
   const touches = history.filter(isTouch).sort((a, b) => a.at.localeCompare(b.at))
   const last = touches[touches.length - 1]
 

@@ -58,3 +58,12 @@ export const POINTS = {
 } as const
 
 export const INSTANT_QUOTE_URL = 'https://quotes.softwaretoolbox.com/request-a-quote'
+
+/** An escalation nobody has responded to after this many days counts as Delayed. */
+export const ESCALATION_RESPONSE_DAYS = 2
+
+/** Score at which the priority matrix splits into quadrants. */
+export const QUADRANT_SPLIT = 50
+
+export const TEAM_THREAD = 'team'
+export const SYSTEM_SENDER = 'system'
