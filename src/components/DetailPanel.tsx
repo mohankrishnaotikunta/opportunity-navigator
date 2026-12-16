@@ -68,7 +68,7 @@ export function DetailPanel({ customerId, onClose, onSuggestIdea }: { customerId
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
-      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"

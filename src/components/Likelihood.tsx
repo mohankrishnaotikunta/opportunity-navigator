@@ -10,7 +10,7 @@ const CHIP: Record<LikelihoodState, string> = {
   'N/A': 'bg-white text-slate-500 ring-slate-300 ring-dashed',
 }
 const GAUGE: Record<LikelihoodState, string> = {
-  High: '#059669', Medium: '#0284c7', Low: '#71717a', Won: '#047857', Lost: '#3f3f46', 'N/A': '#cbd5e1',
+  High: '#059669', Medium: '#0284c7', Low: '#71717a', Won: 'var(--color-emerald-700)', Lost: 'var(--color-zinc-700)', 'N/A': 'var(--color-slate-300)',
 }
 
 export const BandChip = ({ band }: { band: LikelihoodState }) => (

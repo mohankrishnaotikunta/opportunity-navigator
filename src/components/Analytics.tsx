@@ -14,7 +14,7 @@ import { LIKELIHOOD_DISCLAIMER } from '../lib/constants'
 import { PriorityBadge } from './ui'
 import { ScoreBreakdown } from './ScoreBreakdown'
 
-const axis = { fontSize: 12, fill: '#475569' }
+const axis = { fontSize: 12, fill: 'var(--color-slate-600)' }
 const PROXY = 'licenses at stake (proxy for revenue)'
 
 function Card({ title, caption, summary, children, wide }: { title: string; caption: string; summary: string; children: ReactNode; wide?: boolean }) {
@@ -59,7 +59,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const slowest = [...team].filter((t) => t.avgDaysToFirstTouch !== null).sort((a, b) => b.avgDaysToFirstTouch! - a.avgDaysToFirstTouch!)[0]
   const topRule = picked ? [...picked.hits].sort((a, b) => b.points - a.points)[0] : undefined
 
-  const tip = { contentStyle: { borderRadius: 8, border: '1px solid #e2e8f0', fontSize: 12 } }
+  const tip = { contentStyle: { borderRadius: 8, border: '1px solid var(--color-slate-200)', background: 'var(--color-white)', color: 'var(--color-slate-900)', fontSize: 12 } }
   const h = (n: number) => ({ height: n })
 
   return (
@@ -87,7 +87,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(220)}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={cov.byProduct} layout="vertical" margin={{ left: 8, right: 16 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
                 <XAxis type="number" tick={axis} allowDecimals={false} />
                 <YAxis type="category" dataKey="product" width={110} tick={axis} />
                 <Tooltip {...tip} />
@@ -107,7 +107,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(220)}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={vh.byProduct} layout="vertical" margin={{ left: 8, right: 16 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
                 <XAxis type="number" tick={axis} allowDecimals={false} />
                 <YAxis type="category" dataKey="product" width={110} tick={axis} />
                 <Tooltip {...tip} />
@@ -115,7 +115,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
                 <Bar dataKey="Current" stackId="a" fill="#059669" />
                 <Bar dataKey="Behind" stackId="a" fill="#d97706" />
                 <Bar dataKey="Major-behind" stackId="a" fill="#dc2626" />
-                <Bar dataKey="End-of-life" stackId="a" fill="#475569" />
+                <Bar dataKey="End-of-life" stackId="a" fill="var(--color-slate-600)" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -130,11 +130,11 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
             <div style={h(260)}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stake} layout="vertical" margin={{ left: 8, right: 24 }} accessibilityLayer={false}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
                   <XAxis type="number" tick={axis} allowDecimals={false} />
                   <YAxis type="category" dataKey="type" width={120} tick={axis} />
                   <Tooltip {...tip} formatter={(v) => [`${v} licenses`, 'At stake']} />
-                  <Bar dataKey="licenses" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="licenses" position="right" fontSize={12} fill="#334155" /></Bar>
+                  <Bar dataKey="licenses" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="licenses" position="right" fontSize={12} fill="var(--color-slate-700)" /></Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -149,11 +149,11 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(260)}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={signals} margin={{ right: 8 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
                 <XAxis dataKey="signal" tick={axis} interval={0} />
                 <YAxis allowDecimals={false} tick={axis} />
                 <Tooltip {...tip} formatter={(v) => [`${v} customer${v === 1 ? '' : 's'}`, 'Count']} />
-                <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]}><LabelList dataKey="count" position="top" fontSize={12} fill="#334155" /></Bar>
+                <Bar dataKey="count" fill="#6366f1" radius={[4, 4, 0, 0]}><LabelList dataKey="count" position="top" fontSize={12} fill="var(--color-slate-700)" /></Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -169,15 +169,15 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(460)}>
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart margin={{ top: 16, right: 32, bottom: 28, left: 8 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <ReferenceArea x1={50} x2={110} y1={50} y2={125} fill="#fee2e2" fillOpacity={0.35} label={{ value: 'Act now', position: 'insideTopRight', fill: '#991b1b', fontSize: 13, fontWeight: 600 }} />
-                <ReferenceArea x1={-10} x2={50} y1={50} y2={125} fill="#e0e7ff" fillOpacity={0.35} label={{ value: 'Protect', position: 'insideTopLeft', fill: '#3730a3', fontSize: 13, fontWeight: 600 }} />
-                <ReferenceArea x1={50} x2={110} y1={-10} y2={50} fill="#f1f5f9" fillOpacity={0.6} label={{ value: 'Nurture', position: 'insideBottomRight', fill: '#334155', fontSize: 13, fontWeight: 600 }} />
-                <ReferenceArea x1={-10} x2={50} y1={-10} y2={50} fill="#f8fafc" fillOpacity={0.6} label={{ value: 'Monitor', position: 'insideBottomLeft', fill: '#334155', fontSize: 13, fontWeight: 600 }} />
-                <ReferenceLine x={50} stroke="#94a3b8" strokeDasharray="4 4" />
-                <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="4 4" />
-                <XAxis type="number" dataKey="x" domain={[-10, 110]} ticks={[0, 25, 50, 75, 100]} name="Intent" tick={axis} label={{ value: 'Intent →', position: 'insideBottom', offset: -16, fill: '#475569', fontSize: 12 }} />
-                <YAxis type="number" dataKey="y" domain={[-10, 125]} ticks={[0, 25, 50, 75, 100]} name="Impact" tick={axis} label={{ value: 'Commercial impact →', angle: -90, position: 'insideLeft', fill: '#475569', fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" />
+                <ReferenceArea x1={50} x2={110} y1={50} y2={125} fill="var(--color-red-100)" fillOpacity={0.35} label={{ value: 'Act now', position: 'insideTopRight', fill: 'var(--color-red-800)', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={-10} x2={50} y1={50} y2={125} fill="var(--color-indigo-100)" fillOpacity={0.35} label={{ value: 'Protect', position: 'insideTopLeft', fill: 'var(--color-indigo-800)', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={50} x2={110} y1={-10} y2={50} fill="var(--color-slate-100)" fillOpacity={0.6} label={{ value: 'Nurture', position: 'insideBottomRight', fill: 'var(--color-slate-700)', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceArea x1={-10} x2={50} y1={-10} y2={50} fill="var(--color-slate-50)" fillOpacity={0.6} label={{ value: 'Monitor', position: 'insideBottomLeft', fill: 'var(--color-slate-700)', fontSize: 13, fontWeight: 600 }} />
+                <ReferenceLine x={50} stroke="var(--color-slate-400)" strokeDasharray="4 4" />
+                <ReferenceLine y={50} stroke="var(--color-slate-400)" strokeDasharray="4 4" />
+                <XAxis type="number" dataKey="x" domain={[-10, 110]} ticks={[0, 25, 50, 75, 100]} name="Intent" tick={axis} label={{ value: 'Intent →', position: 'insideBottom', offset: -16, fill: 'var(--color-slate-600)', fontSize: 12 }} />
+                <YAxis type="number" dataKey="y" domain={[-10, 125]} ticks={[0, 25, 50, 75, 100]} name="Impact" tick={axis} label={{ value: 'Commercial impact →', angle: -90, position: 'insideLeft', fill: 'var(--color-slate-600)', fontSize: 12 }} />
                 <ZAxis type="number" dataKey="z" range={[500, 3000]} name="Licenses" />
                 <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ payload }) => {
                   const p = payload?.[0]?.payload
@@ -186,7 +186,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
                 }} />
                 <Scatter data={points} cursor="pointer" onClick={(d) => { const id = (d as unknown as { payload?: { id?: string } })?.payload?.id; if (id) onOpen(id) }}>
                   {points.map((p) => <Cell key={p.id} fill={urgencyColor(p.u)} fillOpacity={0.75} stroke={urgencyColor(p.u)} />)}
-                  <LabelList dataKey="short" position="top" offset={14} fontSize={12} fill="#0f172a" />
+                  <LabelList dataKey="short" position="top" offset={14} fontSize={12} fill="var(--color-slate-900)" />
                 </Scatter>
               </ScatterChart>
             </ResponsiveContainer>
@@ -201,7 +201,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(240)}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bands} margin={{ left: -16, right: 8 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
                 <XAxis dataKey="band" tick={axis} />
                 <YAxis allowDecimals={false} tick={axis} />
                 <Tooltip {...tip} />
@@ -246,11 +246,11 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           <div style={h(220)}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={fn.stages} layout="vertical" margin={{ left: 8, right: 24 }} accessibilityLayer={false}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
                 <XAxis type="number" allowDecimals={false} tick={axis} domain={[0, Math.max(1, fn.stages[0].count)]} />
                 <YAxis type="category" dataKey="label" width={100} tick={axis} />
                 <Tooltip {...tip} formatter={(v) => [`${v} customer${v === 1 ? '' : 's'}`, 'Reached']} />
-                <Bar dataKey="count" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="count" position="right" fontSize={12} fill="#334155" /></Bar>
+                <Bar dataKey="count" fill="#4f46e5" radius={[0, 4, 4, 0]}><LabelList dataKey="count" position="right" fontSize={12} fill="var(--color-slate-700)" /></Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -269,7 +269,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
             <div style={h(220)}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={team.map((t) => ({ name: t.staff.name.split(' ')[0], Actions: t.actions, Delayed: t.delayed, Escalations: t.escalationsRaised }))} margin={{ left: -16, right: 8 }} accessibilityLayer={false}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
                   <XAxis dataKey="name" tick={axis} />
                   <YAxis allowDecimals={false} tick={axis} />
                   <Tooltip {...tip} />

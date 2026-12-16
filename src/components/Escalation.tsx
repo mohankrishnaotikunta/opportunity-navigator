@@ -46,7 +46,7 @@ export function EscalateModal({ row, onClose }: { row: Row; onClose: () => void 
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden />
       <div ref={ref} data-modal="true" role="dialog" aria-modal="true" aria-labelledby="esc-title" className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
         <h2 id="esc-title" className="text-lg font-bold text-slate-900">Escalate {c.name} to {lead.name}</h2>
         <p className="text-sm text-slate-500">

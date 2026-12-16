@@ -27,7 +27,7 @@ export function PipelineDonut({
           <PieChart accessibilityLayer={false}>
             <Pie data={total ? visible : [{ name: 'none', value: 1 }]} dataKey="value" innerRadius={52} outerRadius={80} paddingAngle={visible.length > 1 ? 2 : 0} stroke="none" onClick={(d) => d?.name && toggle(d.name as EngagementStatus)} cursor="pointer">
               {(total ? visible : [{ name: 'none' }]).map((d) => (
-                <Cell key={d.name} fill={STATUS_COLOR[d.name as EngagementStatus] ?? '#e2e8f0'} opacity={selected && selected !== d.name ? 0.25 : 1} />
+                <Cell key={d.name} fill={STATUS_COLOR[d.name as EngagementStatus] ?? 'var(--color-slate-200)'} opacity={selected && selected !== d.name ? 0.25 : 1} />
               ))}
             </Pie>
             <Tooltip formatter={(v, n) => [`${v} customer${v === 1 ? '' : 's'}`, n]} />
@@ -81,12 +81,12 @@ export function BubbleMap({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) 
       <div className="mt-2 h-[420px]" role="img" aria-label={`Bubble chart of ${data.length} customers by intent and commercial impact. ${data.map((d) => `${d.name}: intent ${d.x}, impact ${d.y}, ${d.z} licenses, urgency ${d.u}`).join('; ')}.`}>
         <ResponsiveContainer width="100%" height="100%">
           <ScatterChart margin={{ top: 16, right: 24, bottom: 28, left: 8 }} accessibilityLayer={false}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-            <XAxis type="number" dataKey="x" domain={[0, 100]} name="Intent" label={{ value: 'Intent →', position: 'insideBottom', offset: -16, fill: '#475569', fontSize: 12 }} tick={{ fontSize: 12, fill: '#475569' }} />
-            <YAxis type="number" dataKey="y" domain={[0, 100]} name="Impact" label={{ value: 'Commercial impact →', angle: -90, position: 'insideLeft', fill: '#475569', fontSize: 12 }} tick={{ fontSize: 12, fill: '#475569' }} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" />
+            <XAxis type="number" dataKey="x" domain={[0, 100]} name="Intent" label={{ value: 'Intent →', position: 'insideBottom', offset: -16, fill: 'var(--color-slate-600)', fontSize: 12 }} tick={{ fontSize: 12, fill: 'var(--color-slate-600)' }} />
+            <YAxis type="number" dataKey="y" domain={[0, 100]} name="Impact" label={{ value: 'Commercial impact →', angle: -90, position: 'insideLeft', fill: 'var(--color-slate-600)', fontSize: 12 }} tick={{ fontSize: 12, fill: 'var(--color-slate-600)' }} />
             <ZAxis type="number" dataKey="z" range={[400, 2600]} name="Licenses" />
-            <ReferenceLine x={50} stroke="#94a3b8" strokeDasharray="4 4" />
-            <ReferenceLine y={50} stroke="#94a3b8" strokeDasharray="4 4" />
+            <ReferenceLine x={50} stroke="var(--color-slate-400)" strokeDasharray="4 4" />
+            <ReferenceLine y={50} stroke="var(--color-slate-400)" strokeDasharray="4 4" />
             <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ payload }) => {
               const p = payload?.[0]?.payload
               if (!p) return null

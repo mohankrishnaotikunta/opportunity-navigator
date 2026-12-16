@@ -173,9 +173,9 @@ export function TeamDashboard({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="mt-2 h-64" role="img" aria-label={`Bar chart per rep. ${data.map((d) => `${d.name}: ${d['Actions logged']} actions, ${d['Delayed accounts']} delayed`).join('; ')}.`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }} accessibilityLayer={false}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#475569' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 12, fill: 'var(--color-slate-600)' }} />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--color-slate-600)' }} />
               <Tooltip />
               <Legend />
               <Bar dataKey="Actions logged" fill="#4f46e5" radius={[4, 4, 0, 0]} />

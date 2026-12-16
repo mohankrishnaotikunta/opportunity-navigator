@@ -192,10 +192,17 @@ A place to share an idea the moment you have it, without waiting for a meeting.
 
 The rules (vote toggling, who may change status, anonymity, filters and sorting) are pure functions in `src/lib/ideas.ts` with tests in `src/lib/ideas.test.ts`.
 
+## Light and dark mode
+
+The **Theme** selector in the header offers **System** (follows your OS, and switches live when it changes), **Light** and **Dark**. The choice is saved on this device and applied before first paint, so there is no flash. It is a display preference, so "Reset demo data" does not change it.
+
+How it works: Tailwind's colours are CSS variables, so dark mode remaps the whole palette once instead of restyling every component. `scripts/gen-dark-theme.mjs` reads Tailwind's own colour scale and writes `src/theme-dark.css` (neutrals keep a clear surface / inset / border hierarchy; coloured tints are mirrored; "white", the card surface, becomes a dark slate). Chart colours reference the same variables, so axes, grids and quadrant shading follow the theme. Re-run `node scripts/gen-dark-theme.mjs` if you change the mapping. The Instant Quote button stays navy in both themes, matching the reference.
+
 ## Project layout
 
 - `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `likelihood.ts`, `ideas.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
 - `src/components/` UI
+- `src/lib/theme.ts` theme resolution; `scripts/gen-dark-theme.mjs` generates the dark palette
 - Tests: `src/lib/*.test.ts`
 
 ## Known limitations

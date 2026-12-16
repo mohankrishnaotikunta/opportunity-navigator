@@ -73,7 +73,7 @@ export function IdeaForm({ customerId, onClose }: { customerId?: string; onClose
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/50" onClick={onClose} aria-hidden />
       <div ref={ref} data-modal="true" role="dialog" aria-modal="true" aria-labelledby="idea-title" className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -306,16 +306,16 @@ export function IdeasPage({ onOpenCustomer, onDropIdea }: { onOpenCustomer: (id:
 export function IdeasPanel() {
   const { ideas } = useStore()
   const s = ideaStats(ideas)
-  const axis = { fontSize: 12, fill: '#475569' }
+  const axis = { fontSize: 12, fill: 'var(--color-slate-600)' }
   const bar = (data: { key: string; count: number }[], color: string, width: number) => (
     <div style={{ height: 200 }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} layout="vertical" margin={{ left: 4, right: 24 }} accessibilityLayer={false}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" horizontal={false} />
           <XAxis type="number" allowDecimals={false} tick={axis} />
           <YAxis type="category" dataKey="key" width={width} tick={axis} />
           <Tooltip />
-          <Bar dataKey="count" fill={color} radius={[0, 4, 4, 0]}><LabelList dataKey="count" position="right" fontSize={12} fill="#334155" /></Bar>
+          <Bar dataKey="count" fill={color} radius={[0, 4, 4, 0]}><LabelList dataKey="count" position="right" fontSize={12} fill="var(--color-slate-700)" /></Bar>
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -1,13 +1,14 @@
 @import "tailwindcss";
+@import "./theme-dark.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-html { background: #f8fafc; color: #0f172a; }
+html { background: var(--color-slate-50); color: var(--color-slate-900); }
 body { margin: 0; -webkit-font-smoothing: antialiased; }
 
-:focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--color-indigo-600); outline-offset: 2px; border-radius: 6px; }
 
 @keyframes live-pulse {
   0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
@@ -19,7 +20,7 @@ body { margin: 0; -webkit-font-smoothing: antialiased; }
 @keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .slide-in { animation: slide-in 0.18s ease-out; }
 
-@keyframes flash { from { background: #eef2ff; } to { background: transparent; } }
+@keyframes flash { from { background: var(--color-indigo-50); } to { background: transparent; } }
 .flash { animation: flash 1.6s ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -37,3 +38,8 @@ body { margin: 0; -webkit-font-smoothing: antialiased; }
 .instant-quote .iq-top { font-size: 13px; font-weight: 400; }
 .instant-quote .iq-bottom { font-size: 19px; font-weight: 700; margin-top: 2px; }
 .instant-quote[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+
+/* Recharts' default tooltip and legend follow the theme. */
+.recharts-default-tooltip { background-color: var(--color-white) !important; border-color: var(--color-slate-200) !important; color: var(--color-slate-900) !important; }
+.recharts-tooltip-label, .recharts-tooltip-item { color: var(--color-slate-900) !important; }
+.recharts-cartesian-axis-tick-value { fill: var(--color-slate-600); }

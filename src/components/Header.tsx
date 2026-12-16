@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { LightbulbIcon } from './Ideas'
+import { ThemeToggle } from './ThemeToggle'
 import { Avatar, btnSecondary, LiveDot } from './ui'
 
 export function Header({ hash, onToggleChat, chatOpen, onDropIdea }: { hash: string; onToggleChat: () => void; chatOpen: boolean; onDropIdea: () => void }) {
@@ -36,6 +37,7 @@ export function Header({ hash, onToggleChat, chatOpen, onDropIdea }: { hash: str
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <LiveDot />
+          <ThemeToggle />
           <button
             type="button"
             onClick={onDropIdea}
