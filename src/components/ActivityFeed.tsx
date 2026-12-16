@@ -1,10 +1,9 @@
 import { historyText, useStore } from '../lib/store'
 import { timeAgo } from '../lib/format'
-import { SEED_CUSTOMERS } from '../lib/seed'
 import { Avatar, LiveDot } from './ui'
 
 export function ActivityFeed({ limit = 6, onOpen }: { limit?: number; onOpen: (customerId: string) => void }) {
-  const { history, getStaff, now } = useStore()
+  const { history, getStaff, now, customerName } = useStore()
   const items = history.slice(0, limit)
   return (
     <section aria-labelledby="feed-h" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -18,14 +17,13 @@ export function ActivityFeed({ limit = 6, onOpen }: { limit?: number; onOpen: (c
         <ul aria-live="polite" className="mt-3 space-y-3">
           {items.map((e, i) => {
             const s = getStaff(e.staffId)
-            const c = SEED_CUSTOMERS.find((x) => x.id === e.customerId)!
             return (
               <li key={e.id} className={`flex gap-2 rounded-md ${i === 0 && now - new Date(e.at).getTime() < 8000 ? 'flash' : ''}`}>
                 <Avatar staff={s} />
                 <div className="min-w-0 text-sm">
                   <p className="text-slate-800">
                     <span className="font-semibold">{s.name}</span> · {historyText(e, getStaff)} ·{' '}
-                    <button type="button" onClick={() => onOpen(c.id)} className="font-medium text-indigo-700 hover:underline">{c.name}</button>
+                    <button type="button" onClick={() => onOpen(e.customerId)} className="font-medium text-indigo-700 hover:underline">{customerName(e.customerId)}</button>
                   </p>
                   <p className="text-xs text-slate-500">{timeAgo(e.at, now)}</p>
                 </div>

@@ -1,4 +1,4 @@
-import type { Assignment, Customer, Escalation, HistoryEntry, Idea, IdeaEvent, Message, Staff, Weights } from './types'
+import type { Assignment, Customer, ImportRecord, Escalation, HistoryEntry, Idea, IdeaEvent, Message, Staff, Weights } from './types'
 import { TEAM_THREAD } from './constants'
 import type { LastRead } from './messaging'
 import { DEFAULT_WEIGHTS } from './constants'
@@ -43,6 +43,10 @@ export interface PersistedState {
   ideaLog: IdeaEvent[]
   /** Per user, per idea: when they last saw a status change. */
   ideaSeen: Record<string, Record<string, string>>
+  /** The customers shown. Starts as the 7 from the PDF; imports add to it. */
+  customers: Customer[]
+  /** Customer-data imports, newest last. */
+  imports: ImportRecord[]
 }
 
 const DAY = 86_400_000
@@ -89,6 +93,8 @@ export function createSeedState(now = Date.now()): PersistedState {
     reads: {},
     ...createSeedIdeas(now),
     ideaSeen: {},
+    customers: SEED_CUSTOMERS.map((c) => ({ ...c })),
+    imports: [],
   }
 }
 

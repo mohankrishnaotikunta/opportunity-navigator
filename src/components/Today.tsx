@@ -29,9 +29,9 @@ function Tile({ value, label, hint, tone, active, onClick }: { value: number; la
   )
 }
 
-function TaskItem({ t, onOpen, onDone, onChat }: { t: Task; onOpen: (id: string) => void; onDone: (t: Task) => void; onChat: (thread: string) => void }) {
+function TaskItem({ t, onOpen, onDone, onChat }: { t: Task; onOpen: (id: string, task?: Task) => void; onDone: (t: Task) => void; onChat: (thread: string) => void }) {
   const { can } = useStore()
-  const open = () => (t.threadId && !t.customerId ? onChat(t.threadId) : t.customerId && (t.doneMode === 'read' ? onChat(t.threadId ?? t.customerId) : onOpen(t.customerId)))
+  const open = () => (t.threadId && !t.customerId ? onChat(t.threadId) : t.customerId && (t.doneMode === 'read' ? onChat(t.threadId ?? t.customerId) : onOpen(t.customerId, t)))
   const openLabel = t.kind === 'escalation' ? 'Respond' : t.kind === 'mention' ? 'Reply' : 'Open'
   const canDone = t.doneMode !== 'none' && t.kind !== 'waiting'
   return (
@@ -65,7 +65,7 @@ function TaskItem({ t, onOpen, onDone, onChat }: { t: Task; onOpen: (id: string)
   )
 }
 
-export function Today({ onOpen, onOpenChat }: { onOpen: (id: string) => void; onOpenChat: (thread: string) => void }) {
+export function Today({ onOpen, onOpenChat }: { onOpen: (id: string, task?: Task) => void; onOpenChat: (thread: string) => void }) {
   const { user, rows, history, now, unreadMentions, getStaff, markThreadRead, can } = useStore()
   const [filter, setFilter] = useState<Filter>('all')
   const [logging, setLogging] = useState<Task | null>(null)

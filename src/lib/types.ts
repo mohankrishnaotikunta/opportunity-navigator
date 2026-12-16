@@ -93,6 +93,22 @@ export interface Staff {
   color: string
 }
 
+/** One customer-data import, kept so it can be shown in Activity and undone. */
+export interface ImportRecord {
+  id: string
+  staffId: string
+  fileName: string
+  at: string
+  /** Ids of customers this import created. */
+  added: string[]
+  /** Customers this import changed, as they were before. */
+  updated: Customer[]
+  skipped: number
+  invalid: number
+  /** Set when the import was undone. */
+  undoneAt?: string
+}
+
 export const ACTION_TYPES = [
   'Called',
   'Emailed',

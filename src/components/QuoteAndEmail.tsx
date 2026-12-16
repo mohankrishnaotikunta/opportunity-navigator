@@ -9,21 +9,11 @@ import { btnPrimary, btnSecondary, Gate, inputCls } from './ui'
 /** Product line shown on the button. The reference image pairs TOP Server with Cogent Datahub. */
 const quoteLabel = (product: string) => (product === 'TOP Server' ? 'TOP Server / Cogent Datahub' : product)
 
-export function QuoteButton({ row }: { row: Row }) {
+const quoteFormText = (row: Row) => { const c = row.analysis.customer; return `${c.product}, ${c.version}, ${c.licenses} licenses` }
+
+export function QuoteButton({ row, compact = false }: { row: Row; compact?: boolean }) {
   const { logAction, can } = useStore()
   const c = row.analysis.customer
-  const formText = `${c.product}, ${c.version}, ${c.licenses} licenses`
-  const [copied, setCopied] = useState(false)
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(formText)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch {
-      /* clipboard blocked: the text is visible and selectable */
-    }
-  }
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -40,6 +30,26 @@ export function QuoteButton({ row }: { row: Row }) {
           <span className="iq-bottom">Instant Quote</span>
         </a>
       </Gate>
+      {!compact && <QuoteCopy row={row} />}
+    </div>
+  )
+}
+
+/** The text to paste into the Instant Quote form. */
+export function QuoteCopy({ row }: { row: Row }) {
+  const formText = quoteFormText(row)
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(formText)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      /* clipboard blocked: the text is visible and selectable */
+    }
+  }
+  return (
+    <div>
       <div className="min-w-0 text-xs text-slate-600">
         <span className="font-semibold text-slate-700">Copy for the quote form:</span>
         <div className="mt-1 flex items-center gap-2">

@@ -3,6 +3,7 @@ import { whyNow, playbook } from '../lib/copy'
 import { timeAgo } from '../lib/format'
 import { useStore, type Row } from '../lib/store'
 import type { EngagementStatus, OpportunityType } from '../lib/types'
+import { ImportButton } from './ImportWizard'
 import { ActivityFeed } from './ActivityFeed'
 import { BubbleMap, PipelineDonut } from './charts'
 import { LikelihoodMini } from './Likelihood'
@@ -89,7 +90,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
   )
 }
 
-export function Navigator({ onOpen, initialStatus = null }: { onOpen: (id: string) => void; initialStatus?: EngagementStatus | null }) {
+export function Navigator({ onOpen, onImport, initialStatus = null }: { onOpen: (id: string) => void; onImport: () => void; initialStatus?: EngagementStatus | null }) {
   const { rows, user, can, staff } = useStore()
   const [type, setType] = useState<OpportunityType | ''>('')
   const [status, setStatus] = useState<EngagementStatus | null>(initialStatus)
@@ -132,7 +133,10 @@ export function Navigator({ onOpen, initialStatus = null }: { onOpen: (id: strin
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
+        <ImportButton onClick={onImport} />
+      </div>
       <SummaryStrip rows={rows} />
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">

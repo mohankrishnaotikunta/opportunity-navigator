@@ -101,6 +101,24 @@ How tasks are chosen (`src/lib/today.ts`, pure and tested): one task per custome
 
 Navigation has five items: **Today**, **Customers** (the previous Navigator list, map and filters), **Team** (Chat, Escalations, Ideas, Team performance), **Insights** (analytics) and **Activity**. Old links such as `#/ideas`, `#/escalations` and `#/analytics` still work. Search (press `/`), **Drop an idea** and the chat button stay in the top bar. Tune scoring, switching user, theme and Reset demo data are in the profile menu at the top right. On phones the sidebar becomes a bottom bar.
 
+## Import customers (Excel, CSV, PDF)
+
+**Customers > Import customers** (also in the profile menu) opens a 3-step wizard. It is available to Sales Managers and Account Managers; other roles see it disabled with a tooltip.
+
+1. **Upload**: drag a file or pick one (`.xlsx`, `.xls`, `.csv`, `.pdf`). "Download template" gives a sample `.xlsx` with the columns Customer, Product, Version, Maintenance, Recent Activity, License Count.
+2. **Review and map**: parsed rows in an editable table. Columns are matched by header name (case-insensitive, with synonyms such as Company, Seats, Qty) and each can be remapped with its dropdown. Problems are shown under the cell (missing customer, product or version; unknown product; maintenance not Active or Inactive; license count not a whole number) and can be fixed in place. The summary reads "12 rows found, 10 ready, 2 need fixing". Duplicates (same customer plus product, against current customers or earlier rows) get Skip, Update existing or Add as new; the default is Skip.
+3. **Confirm**: lists what will be added and updated (with the old and new values), then imports. New customers are assigned to the person importing and scored by the normal scoring. A toast says, for example, "4 customers added, 1 updated, 2 are High priority" and offers **Undo import**. The import is also listed on the Activity page (who, file, counts) and posted to the Team channel. Only the newest import can be undone; undoing removes what it added and restores what it changed.
+
+Everything runs in the browser. Excel and CSV use SheetJS. PDFs use pdf.js to read text with positions: the header line gives the column positions, every later piece of text goes to the column it sits under, and a wrapped cell (a two-line Recent Activity, which is centred on its row) is merged into the nearest row. A PDF with no recognisable header falls back to splitting lines on tabs and runs of spaces, and the wizard then says plainly that it could not read the file with confidence and shows whatever it found. Nothing is ever guessed: unknown cells stay empty and are flagged. The Software Toolbox PDF in `docs/` yields exactly the 7 seed customers (a test checks this). The parsing, mapping, validation, duplicate and PDF logic is in `src/lib/importMap.ts`, `importPdf.ts`, `importFile.ts` and `importApply.ts`, with tests. Imported customers are stored with the rest of the state; "Reset demo data" brings back the original 7.
+
+## Search
+
+The top bar has a search icon that grows into a field (about 320 px; the whole bar on phones). Open it with a click, `/` or Ctrl/Cmd+K. Matching customers appear live with the matched text highlighted, plus product, priority and status. Arrow keys move, Enter or a click opens the customer window, Esc (or leaving it empty) collapses it. Reduced motion turns the width animation off.
+
+## Customer window
+
+Opening a customer (or a task) shows a large centred window (up to 1100 px, full screen on phones; Esc or Close dismisses it). The header never scrolls and holds the name, product and version, priority, assigned rep and the main actions: **Email customer**, **Instant Quote**, **Log action** and **Escalate to lead**. Opened from a task, a banner under the header repeats the task and its reason with a **Mark done** button. The left column has What happened, Why it matters, Why now (every rule that fired) and the Suggested action with the talk track. The right column has tabs for Likelihood, Scores, Team chat and History, and each tab remembers its scroll position.
+
 ## Analytics
 
 The **Analytics** page (nav item) shows, each with a one-line "so what" caption: maintenance coverage by product, version health by product, licenses at stake by opportunity type, signal mix, a priority matrix (x = intent, y = impact, size = licenses, colour = urgency, quadrants Act now / Protect / Nurture / Monitor split at 50), a funnel built from logged actions, team performance (Sales Manager and Exec only), a per-customer score breakdown (stacked rule contributions with a portfolio-average marker; also shown in the customer detail panel), and a **Key insights** box whose sentences are generated in code from the numbers (`generateInsights` in `src/lib/analytics.ts`).
@@ -206,9 +224,9 @@ A place to share an idea the moment you have it, without waiting for a meeting.
 
 The rules (vote toggling, who may change status, anonymity, filters and sorting) are pure functions in `src/lib/ideas.ts` with tests in `src/lib/ideas.test.ts`.
 
-## Light and dark mode
+## Light and dark mode (switch in the top bar)
 
-The **Theme** selector in the header offers **System** (follows your OS, and switches live when it changes), **Light** and **Dark**. The choice is saved on this device and applied before first paint, so there is no flash. It is a display preference, so "Reset demo data" does not change it.
+The pill-shaped **sun/moon switch** in the top bar (`role="switch"`, keyboard operable, visible focus ring) toggles light and dark. Until you choose, the app follows your OS setting (`prefers-color-scheme`) and switches live when it changes; once you choose, the choice is saved on this device and applied before first paint, so there is no flash. The knob stretches sideways while it moves and squashes as it lands, while the track colour and the sun/moon icon crossfade. With `prefers-reduced-motion` the squash becomes a plain fade. It is a display preference, so "Reset demo data" does not change it.
 
 How it works: Tailwind's colours are CSS variables, so dark mode remaps the whole palette once instead of restyling every component. `scripts/gen-dark-theme.mjs` reads Tailwind's own colour scale and writes `src/theme-dark.css` (neutrals keep a clear surface / inset / border hierarchy; coloured tints are mirrored; "white", the card surface, becomes a dark slate). Chart colours reference the same variables, so axes, grids and quadrant shading follow the theme. Re-run `node scripts/gen-dark-theme.mjs` if you change the mapping. The Instant Quote button stays navy in both themes, matching the reference.
 

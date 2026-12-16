@@ -6,11 +6,14 @@ import type { MentionItem } from './today'
 import { PERMISSIONS, type Permissions } from './permissions'
 import { addComment, changeStatus, createIdea, ideaTitle, toEventView, toggleVote, toIdeaView, type IdeaDraft, type IdeaEventView, type IdeaView } from './ideas'
 import { createSeedIdeas, createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
+import { applyImport, latestImport, revertImport } from './importApply'
+import type { ImportPlan } from './importMap'
 import { analyzeCustomer, assessLikelihood, type Likelihood } from './scoring'
 import { deriveStatus, lastTouch } from './status'
 import type {
   Analysis,
   Assignment,
+  Customer,
   EngagementStatus,
   Escalation,
   EscalationReason,
@@ -20,6 +23,7 @@ import type {
   Idea,
   IdeaEvent,
   IdeaStatus,
+  ImportRecord,
   Message,
   Staff,
   Weights,
@@ -39,6 +43,8 @@ type Action =
   | { type: 'read'; userId: string; threadId: string; at: string }
   | { type: 'setUser'; userId: string }
   | { type: 'setWeights'; weights: Weights }
+  | { type: 'import'; plan: ImportPlan; record: ImportRecord; assigneeId: string; message: Message }
+  | { type: 'undoImport'; importId: string; at: string; message: Message }
   | { type: 'replace'; state: PersistedState }
 
 function reducer(state: PersistedState, a: Action): PersistedState {
@@ -87,6 +93,12 @@ function reducer(state: PersistedState, a: Action): PersistedState {
       return { ...state, currentUserId: a.userId }
     case 'setWeights':
       return { ...state, weights: a.weights }
+    case 'import':
+      return { ...applyImport(state, a.plan, a.record, a.assigneeId), messages: [...state.messages, a.message] }
+    case 'undoImport': {
+      const next = revertImport(state, a.importId, a.at)
+      return next === state ? state : { ...next, messages: [...next.messages, a.message] }
+    }
     case 'replace':
       return a.state
   }
@@ -108,6 +120,8 @@ function load(): PersistedState {
           messages: Array.isArray(parsed.messages) ? parsed.messages : createSeedMessages(),
           escalations: Array.isArray(parsed.escalations) ? parsed.escalations : [],
           reads: parsed.reads ?? {},
+          customers: Array.isArray(parsed.customers) ? parsed.customers : SEED_CUSTOMERS.map((c) => ({ ...c })),
+          imports: Array.isArray(parsed.imports) ? parsed.imports : [],
         }
       }
     }
@@ -138,6 +152,15 @@ interface Store {
   staff: Staff[]
   lead: Staff
   weights: Weights
+  /** Every customer: the 7 from the PDF plus anything imported. */
+  customers: Customer[]
+  customerName: (id: string) => string
+  /** Imports, newest first. */
+  imports: ImportRecord[]
+  /** The newest import that can still be undone. */
+  undoableImport?: ImportRecord
+  importCustomers: (fileName: string, plan: ImportPlan) => { id: string; added: number; updated: number; high: number } | null
+  undoImport: (importId: string) => boolean
   rows: Row[]
   history: HistoryEntry[] // newest first, all customers
   assignments: Record<string, Assignment>
@@ -222,7 +245,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const escalations = useMemo(() => [...state.escalations].sort((a, b) => b.at.localeCompare(a.at)), [state.escalations])
 
   const rows = useMemo<Row[]>(() => {
-    return SEED_CUSTOMERS.map((c) => {
+    return state.customers.map((c) => {
       const analysis = analyzeCustomer(c, state.weights)
       const assignment = state.assignments[c.id]
       const h = history.filter((e) => e.customerId === c.id)
@@ -239,7 +262,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         raisedBy: escalation ? getStaff(escalation.raisedBy) : undefined,
       }
     }).sort((a, b) => b.analysis.scores.overall - a.analysis.scores.overall)
-  }, [state.weights, state.assignments, state.escalations, history, now, getStaff])
+  }, [state.customers, state.weights, state.assignments, state.escalations, history, now, getStaff])
 
   // Customer threads that matter to the active user: accounts they own, or escalations they raised or lead.
   const involved = useMemo(() => {
@@ -463,6 +486,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [user.id],
   )
 
+  const importCustomers: Store['importCustomers'] = useCallback(
+    (fileName, plan) => {
+      if (!can.importData || plan.add.length + plan.update.length === 0) return null
+      const at = new Date().toISOString()
+      const record: ImportRecord = {
+        id: crypto.randomUUID(), staffId: user.id, fileName, at,
+        added: plan.add.map((c) => c.id), updated: plan.update.map((u) => u.before), skipped: plan.skipped, invalid: plan.invalid,
+      }
+      const high = [...plan.add, ...plan.update.map((u) => u.after)].filter((c) => analyzeCustomer(c, state.weights).priority === 'High').length
+      const parts = [plan.add.length ? `${plan.add.length} added` : '', plan.update.length ? `${plan.update.length} updated` : ''].filter(Boolean).join(', ')
+      dispatch({ type: 'import', plan, record, assigneeId: user.id, message: sysMessage(TEAM_THREAD, user.id, `${user.name} imported customers from ${fileName} (${parts}).`) })
+      setNow(Date.now())
+      return { id: record.id, added: plan.add.length, updated: plan.update.length, high }
+    },
+    [can.importData, user.id, user.name, state.weights],
+  )
+
+  const undoImport: Store['undoImport'] = useCallback(
+    (importId) => {
+      const rec = state.imports.find((i) => i.id === importId)
+      if (!can.importData || !rec || latestImport(state.imports)?.id !== importId) return false
+      dispatch({ type: 'undoImport', importId, at: new Date().toISOString(), message: sysMessage(TEAM_THREAD, user.id, `${user.name} undid the import of ${rec.fileName}.`) })
+      setNow(Date.now())
+      return true
+    },
+    [can.importData, state.imports, user.id, user.name],
+  )
+
   const markThreadRead = useCallback(
     (threadId: string) => {
       if (!unread.byThread[threadId]) return // nothing new: avoids a render loop
@@ -478,6 +529,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     staff: STAFF,
     lead,
     weights: state.weights,
+    customers: state.customers,
+    customerName: (id) => state.customers.find((c) => c.id === id)?.name ?? id,
+    imports: [...state.imports].reverse(),
+    undoableImport: latestImport(state.imports),
+    importCustomers,
+    undoImport,
     rows,
     history,
     assignments: state.assignments,

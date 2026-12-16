@@ -4,12 +4,10 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, 
 import { filterIdeas, ideaStats, ideaTitle, REASON_REQUIRED, sortIdeas, validateDraft, type IdeaFilters, type IdeaSort, type IdeaView } from '../lib/ideas'
 import { formatDateTime, timeAgo } from '../lib/format'
 import { DENIED_REASON } from '../lib/permissions'
-import { SEED_CUSTOMERS } from '../lib/seed'
 import { useStore } from '../lib/store'
 import { IDEA_CATEGORIES, IDEA_STATUSES, type IdeaCategory, type IdeaImpact, type IdeaStatus } from '../lib/types'
 import { btnPrimary, btnSecondary, Gate, inputCls } from './ui'
 
-const customerName = (id?: string) => SEED_CUSTOMERS.find((c) => c.id === id)?.name
 const STATUS_STYLE: Record<IdeaStatus, string> = {
   New: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
   'Under review': 'bg-sky-50 text-sky-800 ring-sky-200',
@@ -32,7 +30,7 @@ export const LightbulbIcon = ({ size = 20 }: { size?: number }) => (
 
 /** Short form: about 30 seconds. Opens from the header or from a customer (prefilled). */
 export function IdeaForm({ customerId, onClose }: { customerId?: string; onClose: () => void }) {
-  const { submitIdea, can } = useStore()
+  const { submitIdea, can, customers } = useStore()
   const [problem, setProblem] = useState('')
   const [solution, setSolution] = useState('')
   const [category, setCategory] = useState<IdeaCategory>('Process')
@@ -118,7 +116,7 @@ export function IdeaForm({ customerId, onClose }: { customerId?: string; onClose
             <label className="block text-sm font-medium text-slate-700">Related customer <span className="font-normal text-slate-400">(optional)</span>
               <select className={`${inputCls} mt-1`} value={related} onChange={(e) => setRelated(e.target.value)}>
                 <option value="">None</option>
-                {SEED_CUSTOMERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
             <label className="flex items-start gap-2 text-sm text-slate-800">
@@ -169,7 +167,8 @@ function StatusControl({ idea }: { idea: IdeaView }) {
 }
 
 function IdeaCard({ idea, onOpenCustomer }: { idea: IdeaView; onOpenCustomer: (id: string) => void }) {
-  const { toggleIdeaVote, commentOnIdea, dismissIdeaNotice, can, getStaff, now } = useStore()
+  const { toggleIdeaVote, commentOnIdea, dismissIdeaNotice, can, getStaff, now, customers } = useStore()
+  const customerName = (id?: string) => customers.find((c) => c.id === id)?.name
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const customer = customerName(idea.customerId)
@@ -247,7 +246,7 @@ function IdeaCard({ idea, onOpenCustomer }: { idea: IdeaView; onOpenCustomer: (i
 }
 
 export function IdeasPage({ onOpenCustomer, onDropIdea }: { onOpenCustomer: (id: string) => void; onDropIdea: () => void }) {
-  const { ideas, can } = useStore()
+  const { ideas, can, customers } = useStore()
   const [filters, setFilters] = useState<IdeaFilters>({ status: '', category: '', customerId: '', mineOnly: false })
   const [sort, setSort] = useState<IdeaSort>('votes')
   const visible = useMemo(() => sortIdeas(filterIdeas(ideas, filters), sort), [ideas, filters, sort])
@@ -276,7 +275,7 @@ export function IdeasPage({ onOpenCustomer, onDropIdea }: { onOpenCustomer: (id:
           </select></label>
         <label className="text-xs font-medium text-slate-600">Related customer
           <select className={sel} value={filters.customerId} onChange={(e) => setFilters({ ...filters, customerId: e.target.value })}>
-            <option value="">Any</option>{SEED_CUSTOMERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="">Any</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
         <label className="text-xs font-medium text-slate-600">Sort by
           <select className={sel} value={sort} onChange={(e) => setSort(e.target.value as IdeaSort)}>

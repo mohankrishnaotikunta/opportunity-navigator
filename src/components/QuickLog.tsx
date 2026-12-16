@@ -4,7 +4,7 @@ import { ACTION_TYPES, type LoggableAction } from '../lib/types'
 import { btnPrimary, btnSecondary, inputCls } from './ui'
 
 /** The 10-second log: what did you do, and a note if you want. */
-export function QuickLog({ customerId, customerName, onClose, onSaved }: { customerId: string; customerName: string; onClose: () => void; onSaved?: () => void }) {
+export function QuickLog({ customerId, customerName, onClose, onSaved, mode = 'done' }: { customerId: string; customerName: string; onClose: () => void; onSaved?: () => void; mode?: 'done' | 'log' }) {
   const { logAction } = useStore()
   const [type, setType] = useState<LoggableAction>('Called')
   const [note, setNote] = useState('')
@@ -28,7 +28,7 @@ export function QuickLog({ customerId, customerName, onClose, onSaved }: { custo
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form onSubmit={save} role="dialog" aria-modal="true" data-modal="true" aria-label={`Log what you did for ${customerName}`} className="w-full max-w-md space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Done with {customerName}</h2>
+          <h2 className="text-lg font-bold text-slate-900">{mode === 'done' ? `Done with ${customerName}` : `Log an action for ${customerName}`}</h2>
           <p className="text-sm text-slate-600">Tell us what you did. It takes a few seconds.</p>
         </div>
         <label className="block text-sm font-medium text-slate-700">
@@ -47,7 +47,7 @@ export function QuickLog({ customerId, customerName, onClose, onSaved }: { custo
         </label>
         <div className="flex justify-end gap-2">
           <button type="button" className={btnSecondary} onClick={onClose}>Cancel</button>
-          <button type="submit" className={btnPrimary}>Save and mark done</button>
+          <button type="submit" className={btnPrimary}>{mode === 'done' ? 'Save and mark done' : 'Save action'}</button>
         </div>
       </form>
     </div>

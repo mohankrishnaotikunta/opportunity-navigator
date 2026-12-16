@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { ChevronIcon } from './icons'
-import { ThemeToggle } from './ThemeToggle'
 import { TuneScoringDialog } from './TuneScoring'
-import { Avatar, btnSecondary } from './ui'
+import { DENIED_REASON } from '../lib/permissions'
+import { Avatar, btnSecondary, Gate } from './ui'
 
 /** Top-right menu: who you are, switch user, scoring weights, reset demo. */
-export function ProfileMenu() {
-  const { user, staff, setUser, resetDemo } = useStore()
+export function ProfileMenu({ onImport }: { onImport: () => void }) {
+  const { user, staff, setUser, resetDemo, can } = useStore()
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const [tuning, setTuning] = useState(false)
@@ -58,8 +58,12 @@ export function ProfileMenu() {
           </div>
           <div className="border-t border-slate-100 pt-1">
             <a role="menuitem" href={`#/staff/${user.id}`} className={item} onClick={close}>My profile and activity</a>
+            <div className="px-1">
+              <Gate allowed={can.importData} reason={DENIED_REASON.importData}>
+                <button role="menuitem" type="button" className={item} onClick={() => { close(); onImport() }}>Import customers</button>
+              </Gate>
+            </div>
             <button role="menuitem" type="button" className={item} onClick={() => { close(); setTuning(true) }}>Tune scoring</button>
-            <div className="flex items-center justify-between px-3 py-2 text-sm font-medium text-slate-800">Appearance <ThemeToggle /></div>
           </div>
           <div className="border-t border-slate-100 px-3 pt-2 pb-1">
             {confirming ? (

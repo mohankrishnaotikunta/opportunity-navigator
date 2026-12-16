@@ -1,17 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatDateTime, timeAgo } from '../lib/format'
-import { SEED_CUSTOMERS } from '../lib/seed'
 import { historyText, useStore } from '../lib/store'
 import { ACTION_TYPES, type HistoryEntry, type Staff } from '../lib/types'
 import { isTouch } from '../lib/status'
-import { Avatar, PriorityBadge, StatusChip, btnSecondary } from './ui'
+import { DENIED_REASON } from '../lib/permissions'
+import { Avatar, Gate, PriorityBadge, StatusChip, btnSecondary } from './ui'
 
 const sel = 'mt-1 block rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800 shadow-sm'
-const customerName = (id: string) => SEED_CUSTOMERS.find((c) => c.id === id)?.name ?? id
 
 function HistoryTable({ entries, onOpen, showStaff = true }: { entries: HistoryEntry[]; onOpen: (id: string) => void; showStaff?: boolean }) {
-  const { getStaff, now } = useStore()
+  const { getStaff, now, customerName } = useStore()
   if (entries.length === 0)
     return <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">No activity matches these filters.</p>
   return (
@@ -51,7 +50,7 @@ function HistoryTable({ entries, onOpen, showStaff = true }: { entries: HistoryE
 }
 
 export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
-  const { history, staff } = useStore()
+  const { history, staff, customers } = useStore()
   const [staffId, setStaffId] = useState('')
   const [customerId, setCustomerId] = useState('')
   const [type, setType] = useState('')
@@ -72,7 +71,7 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
           </select></label>
         <label className="text-xs font-medium text-slate-600">Customer
           <select className={sel} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="">All customers</option>{SEED_CUSTOMERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="">All customers</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select></label>
         <label className="text-xs font-medium text-slate-600">Action type
           <select className={sel} value={type} onChange={(e) => setType(e.target.value)}>
@@ -82,9 +81,38 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
         {(staffId || customerId || type) && <button type="button" className={btnSecondary} onClick={() => { setStaffId(''); setCustomerId(''); setType('') }}>Clear filters</button>}
         <p className="ml-auto text-sm text-slate-600" aria-live="polite">{filtered.length} of {history.length} entries</p>
       </div>
+      <ImportLog />
       <HistoryTable entries={filtered} onOpen={onOpen} />
       <IdeaLog />
     </div>
+  )
+}
+
+/** Customer-data imports: who, which file, how many. The newest can be undone. */
+function ImportLog() {
+  const { imports, undoableImport, undoImport, getStaff, now, can } = useStore()
+  if (imports.length === 0) return null
+  return (
+    <section aria-labelledby="importlog-h">
+      <h2 id="importlog-h" className="mb-2 text-sm font-semibold text-slate-900">Customer imports</h2>
+      <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+        {imports.map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+            <span>
+              <span className="font-semibold text-slate-800">{getStaff(i.staffId).name}</span> · Imported customers · <span className="font-medium">{i.fileName}</span>
+              <span className="text-slate-600"> · {i.added.length} added, {i.updated.length} updated, {i.skipped} skipped, {i.invalid} left out</span>
+              {i.undoneAt && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Undone {timeAgo(i.undoneAt, now)}</span>}
+              <span className="block text-xs text-slate-500" title={formatDateTime(i.at)}>{timeAgo(i.at, now)}</span>
+            </span>
+            {undoableImport?.id === i.id && (
+              <Gate allowed={can.importData} reason={DENIED_REASON.importData}>
+                <button type="button" className={btnSecondary} onClick={() => undoImport(i.id)}>Undo import</button>
+              </Gate>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
