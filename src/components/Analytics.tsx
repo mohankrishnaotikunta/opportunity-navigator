@@ -9,6 +9,7 @@ import { shortName } from '../lib/copy'
 import { useStore } from '../lib/store'
 import { urgencyColor } from './charts'
 import { BandChip } from './Likelihood'
+import { IdeasPanel } from './Ideas'
 import { LIKELIHOOD_DISCLAIMER } from '../lib/constants'
 import { PriorityBadge } from './ui'
 import { ScoreBreakdown } from './ScoreBreakdown'
@@ -307,6 +308,7 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
           )}
         </Card>
       </div>
+      {can.teamDashboard && <IdeasPanel />}
       {!can.teamDashboard && <p className="text-xs text-slate-500">Team performance is visible to Sales Managers and Execs.</p>}
     </div>
   )

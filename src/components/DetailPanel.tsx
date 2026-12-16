@@ -24,7 +24,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
   )
 }
 
-export function DetailPanel({ customerId, onClose }: { customerId: string; onClose: () => void }) {
+export function DetailPanel({ customerId, onClose, onSuggestIdea }: { customerId: string; onClose: () => void; onSuggestIdea: (customerId: string) => void }) {
   const { rows, weights, can, staff, reassign, getStaff, now } = useStore()
   const row = rows.find((r) => r.analysis.customer.id === customerId)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -196,6 +196,7 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
             <EmailButton row={row} />
             <QuoteButton row={row} />
             <EscalateButton row={row} />
+            <button type="button" onClick={() => onSuggestIdea(c.id)} className="block text-sm font-medium text-indigo-700 hover:underline">💡 Suggest an idea about this customer</button>
           </div>
         </Section>
 

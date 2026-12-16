@@ -1,4 +1,4 @@
-import type { Assignment, Customer, Escalation, HistoryEntry, Message, Staff, Weights } from './types'
+import type { Assignment, Customer, Escalation, HistoryEntry, Idea, IdeaEvent, Message, Staff, Weights } from './types'
 import { TEAM_THREAD } from './constants'
 import type { LastRead } from './messaging'
 import { DEFAULT_WEIGHTS } from './constants'
@@ -37,6 +37,12 @@ export interface PersistedState {
   escalations: Escalation[]
   /** Per user, per thread: when they last read it. */
   reads: Record<string, LastRead>
+  /** Idea drop box. */
+  ideas: Idea[]
+  /** Append-only log of idea submissions, status changes and decisions. */
+  ideaLog: IdeaEvent[]
+  /** Per user, per idea: when they last saw a status change. */
+  ideaSeen: Record<string, Record<string, string>>
 }
 
 const DAY = 86_400_000
@@ -81,6 +87,8 @@ export function createSeedState(now = Date.now()): PersistedState {
     messages: createSeedMessages(now),
     escalations: [],
     reads: {},
+    ...createSeedIdeas(now),
+    ideaSeen: {},
   }
 }
 
@@ -103,4 +111,47 @@ export function createSeedMessages(now = Date.now()): Message[] {
     m('6', 'horizon', 'jordan', 'Tip: fix the support issue first, then raise maintenance and the V7 upgrade.', 0.9, []),
     m('7', 'evergreen', 'jordan', 'Voicemail left. The follow-up date has passed, so I will try again today.', 0.6),
   ]
+}
+
+/** Three sample ideas, clearly marked as sample data in the UI. */
+export function createSeedIdeas(now = Date.now()): { ideas: Idea[]; ideaLog: IdeaEvent[] } {
+  const base = (id: string, authorId: string, daysAgo: number, anonymous = false) => ({ id, authorId, anonymous, at: ago(now, daysAgo), comments: [], sample: true as const })
+  const ideas: Idea[] = [
+    {
+      ...base('idea-seed-1', 'priya', 3),
+      problem: 'Renewals can sneak up on us. We often only notice a renewal when it is already about 30 days away.',
+      solution: 'Add a one-click renewal reminder 60 days out, so the rep can start the conversation early.',
+      category: 'Tool or app improvement',
+      impact: 'High',
+      status: 'New',
+      votes: ['marcus', 'jordan'],
+      comments: [{ id: 'idea-seed-1-c1', staffId: 'jordan', text: 'This would also help with budget timing on the customer side.', at: ago(now, 2.5) }],
+    },
+    {
+      ...base('idea-seed-2', 'marcus', 2),
+      problem: 'The weekly summary does not show which customers are still on end-of-life products.',
+      solution: 'Show which customers are still on EOL products in the weekly summary.',
+      category: 'Process',
+      impact: 'Medium',
+      customerId: 'blueridge',
+      status: 'New',
+      votes: ['priya'],
+    },
+    {
+      ...base('idea-seed-3', 'elena', 4, true),
+      problem: 'It is unclear how much discount a rep may offer before asking the lead for approval.',
+      solution: 'Publish a simple discount guide so reps know when they need to ask the lead.',
+      category: 'Product or pricing',
+      impact: 'Medium',
+      status: 'Under review',
+      statusChangedAt: ago(now, 1),
+      statusChangedBy: 'dana',
+      votes: ['priya', 'marcus', 'jordan'],
+    },
+  ]
+  const ideaLog: IdeaEvent[] = [
+    ...ideas.map((i) => ({ id: `${i.id}-submitted`, ideaId: i.id, staffId: i.authorId, type: 'Idea submitted' as const, note: '', at: i.at, anonymous: i.anonymous })),
+    { id: 'idea-seed-3-review', ideaId: 'idea-seed-3', staffId: 'dana', type: 'Idea status changed', note: 'New → Under review', at: ago(now, 1) },
+  ]
+  return { ideas, ideaLog }
 }

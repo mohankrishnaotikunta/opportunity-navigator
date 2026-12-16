@@ -191,3 +191,58 @@ export interface Message {
   /** Staff ids mentioned (resolved from @name and @lead). */
   mentions: string[]
 }
+
+// ---------- idea drop box ----------
+export const IDEA_CATEGORIES = ['Process', 'Product or pricing', 'Customer approach', 'Tool or app improvement', 'Other'] as const
+export type IdeaCategory = (typeof IDEA_CATEGORIES)[number]
+export type IdeaImpact = 'Low' | 'Medium' | 'High'
+export const IDEA_STATUSES = ['New', 'Under review', 'Planned', 'Done', 'Declined'] as const
+export type IdeaStatus = (typeof IDEA_STATUSES)[number]
+
+export interface IdeaComment {
+  id: string
+  staffId: string
+  text: string
+  at: string
+}
+
+/**
+ * The stored idea. authorId is kept so authors can find their own ideas and get notified,
+ * but the UI only ever receives an IdeaView, which never contains it for other viewers.
+ */
+export interface Idea {
+  id: string
+  authorId: string
+  anonymous: boolean
+  problem: string
+  solution: string
+  category: IdeaCategory
+  impact: IdeaImpact
+  customerId?: string
+  at: string
+  status: IdeaStatus
+  /** Required when the lead chooses Done or Declined. */
+  statusReason?: string
+  statusChangedAt?: string
+  statusChangedBy?: string
+  /** Staff ids who upvoted (one vote each). */
+  votes: string[]
+  comments: IdeaComment[]
+  /** Clearly labelled sample data. */
+  sample?: boolean
+}
+
+export type IdeaEventType = 'Idea submitted' | 'Idea status changed' | 'Idea decision'
+
+/** Append-only log of idea submissions, status changes and decisions. */
+export interface IdeaEvent {
+  id: string
+  ideaId: string
+  /** The actor: the author for a submission, the lead for a status change. */
+  staffId: string
+  type: IdeaEventType
+  note: string
+  at: string
+  /** True for the submission of an anonymous idea: the visible feed hides the actor. */
+  anonymous?: boolean
+}

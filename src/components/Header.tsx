@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
+import { LightbulbIcon } from './Ideas'
 import { Avatar, btnSecondary, LiveDot } from './ui'
 
-export function Header({ hash, onToggleChat, chatOpen }: { hash: string; onToggleChat: () => void; chatOpen: boolean }) {
-  const { user, staff, setUser, can, resetDemo, unread, pendingEscalations } = useStore()
+export function Header({ hash, onToggleChat, chatOpen, onDropIdea }: { hash: string; onToggleChat: () => void; chatOpen: boolean; onDropIdea: () => void }) {
+  const { user, staff, setUser, can, resetDemo, unread, pendingEscalations, ideaNotices } = useStore()
   const [confirming, setConfirming] = useState(false)
   const links = [
     { href: '#/', label: 'Navigator', active: hash === '#/' || hash === '' },
@@ -12,6 +13,7 @@ export function Header({ hash, onToggleChat, chatOpen }: { hash: string; onToggl
       ? [{ href: '#/escalations', label: 'Escalations', active: hash === '#/escalations', badge: pendingEscalations }]
       : []),
     ...(can.teamDashboard ? [{ href: '#/team', label: 'Team', active: hash === '#/team' }] : []),
+    { href: '#/ideas', label: 'Ideas', active: hash === '#/ideas', badge: ideaNotices },
     { href: '#/activity', label: 'Activity', active: hash === '#/activity' },
     { href: `#/staff/${user.id}`, label: 'My profile', active: hash.startsWith('#/staff') },
   ]
@@ -34,6 +36,14 @@ export function Header({ hash, onToggleChat, chatOpen }: { hash: string; onToggl
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <LiveDot />
+          <button
+            type="button"
+            onClick={onDropIdea}
+            title={can.ideas ? 'Share an idea right now' : 'Your role is read-only, so you cannot post ideas'}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            <LightbulbIcon size={18} /> Drop an idea
+          </button>
           <button
             type="button"
             onClick={onToggleChat}

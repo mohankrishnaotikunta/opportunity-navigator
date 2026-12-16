@@ -80,10 +80,10 @@ Derived from the history, never stored: **To approach** (no outreach yet), **App
 
 | Role | Can do |
 |---|---|
-| Sales Rep | Sees own accounts by default (toggle to all), logs actions, emails, opens quotes, escalates, messages |
+| Sales Rep | Sees own accounts by default (toggle to all), logs actions, emails, opens quotes, escalates, messages, posts/votes/comments on ideas |
 | Account Manager | Same, plus reassign accounts |
-| Sales Manager | Sees everything, Team dashboard, reassign, edit scoring weights; is the team lead: Escalations queue, accepts, sends back and resolves |
-| Read-only (Exec) | Sees dashboards, analytics, the escalation queue and activity; cannot log, email, reassign, escalate or post messages |
+| Sales Manager | Sees everything, Team dashboard, reassign, edit scoring weights; is the team lead: Escalations queue, accepts, sends back and resolves, changes idea status |
+| Read-only (Exec) | Sees dashboards, analytics, the escalation queue and activity; cannot log, email, reassign, escalate, post messages or post, vote and comment on ideas |
 
 Gated buttons are disabled with a tooltip that says why.
 
@@ -175,14 +175,33 @@ The latest of Won or Not interested decides. Confidence becomes High once an out
 | Evergreen Utilities | Low (25) | Low (0) | Low |
 | Blue Ridge Packaging | Migrate: Low (25) | Low (0) | Low |
 
+## Idea Drop Box
+
+A place to share an idea the moment you have it, without waiting for a meeting.
+
+- **Drop an idea** (lightbulb button in the header, on every page) opens a short form: *What's the problem?* and *What's your idea for a solution?* (both required), category (Process, Product or pricing, Customer approach, Tool or app improvement, Other), expected impact (Low / Medium / High), an optional related customer, and **Post anonymously to the lead**. In a customer's detail panel, **Suggest an idea about this customer** opens the same form with that customer prefilled.
+- **Ideas board** (nav item): cards with problem, idea, category, impact, author (or Anonymous), date, related customer, upvotes, comments and status. Filters: status, category, related customer, "My ideas". Sort: most upvoted, newest, highest impact.
+- **Statuses:** New, Under review, Planned, Done, Declined. **Only the Sales Manager (team lead) can change status**, and must give a short reason for Done or Declined. Everyone else sees a disabled control with a tooltip.
+- **Votes and comments:** any staff member except the read-only Exec can upvote once (clicking again removes the vote) and comment. Exec can view only, and also cannot post ideas.
+- **Notification:** when the lead changes the status of your idea you see a "Your idea was moved to Planned" banner on the card and a badge on the Ideas nav item until you click "Got it". This also works for your own anonymous ideas.
+- **Anonymous ideas:** everyone, including the lead, sees only "Anonymous" (the author sees "Anonymous (you)", which is how "My ideas" and the notification still work). The Team channel message and the idea log do not show the name either. The UI only receives a view of each idea that does not contain the author id (`toIdeaView` in `src/lib/ideas.ts`, tested).
+- **Team channel:** a system message is posted when an idea is submitted (without the author's name if anonymous) and when its status changes.
+- **Log:** every submission, status change and decision is written to an append-only idea log (actor, note, time), shown under **Activity** as "Idea activity". The submission of an anonymous idea shows "Anonymous" as the actor; status changes and decisions show the lead.
+- **Analytics:** managers (Sales Manager and Exec) get an Ideas panel: ideas by status, ideas by category and the top 3 most upvoted.
+- **Sample data:** three example ideas ship with the demo and are labelled "Sample data" on their cards. "Reset demo data" restores them and clears everything else idea-related.
+
+The rules (vote toggling, who may change status, anonymity, filters and sorting) are pure functions in `src/lib/ideas.ts` with tests in `src/lib/ideas.test.ts`.
+
 ## Project layout
 
-- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `likelihood.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
+- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `likelihood.ts`, `ideas.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
 - `src/components/` UI
 - Tests: `src/lib/*.test.ts`
 
 ## Known limitations
 
+- **Anonymity is a UI promise, not security.** Ideas are stored in this browser's `localStorage` together with an internal author id (needed for "My ideas" and the status-change notification). The app never shows it to other users, but anyone with access to the browser's developer tools could read it. Real anonymity would need a server that stores the author separately and never sends it to other clients.
+- **Ideas are local to one browser**, like chat: there is no real multi-user sharing, and the idea log is only as trustworthy as the browser it lives in.
 - **The likelihood is not a trained model.** It is a hand-written rule set, so the points are opinions, not measured probabilities, and the bands will be wrong for some accounts. To make it a real model we would need: real **win/loss history** (which customers upgraded or renewed, and what they did beforehand), **product usage data** (installs, active use, version in the field, support tickets with dates), **contract values and renewal dates** (so impact is revenue, not license count), and enough customers (hundreds, not seven) to learn from. Until then, treat it as a structured way to explain a judgement.
 - **Messaging is simulated.** Chat, unread counts and escalation notifications work inside one browser only; two real people on two machines would not see each other's messages.
 - **Escalation notifications are badges only.** There is no email or push notification, and there is a single team lead (the Sales Manager).

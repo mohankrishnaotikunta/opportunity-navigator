@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
-import { SYSTEM_SENDER } from './constants'
+import { SYSTEM_SENDER, TEAM_THREAD } from './constants'
 import { activeEscalation, respond, type EscalationAction } from './escalation'
 import { getLead, parseMentions, unreadByThread, unreadTotal } from './messaging'
 import { PERMISSIONS, type Permissions } from './permissions'
-import { createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
+import { addComment, changeStatus, createIdea, ideaTitle, toEventView, toggleVote, toIdeaView, type IdeaDraft, type IdeaEventView, type IdeaView } from './ideas'
+import { createSeedIdeas, createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
 import { analyzeCustomer, assessLikelihood, type Likelihood } from './scoring'
 import { deriveStatus, lastTouch } from './status'
 import type {
@@ -15,6 +16,9 @@ import type {
   EscalationUrgency,
   HistoryEntry,
   HistoryType,
+  Idea,
+  IdeaEvent,
+  IdeaStatus,
   Message,
   Staff,
   Weights,
@@ -28,6 +32,9 @@ type Action =
   | { type: 'escalate'; escalation: Escalation; assignment: Assignment; entry: HistoryEntry; messages: Message[] }
   | { type: 'respond'; escalation: Escalation; assignment?: Assignment; entry: HistoryEntry; messages: Message[] }
   | { type: 'post'; message: Message }
+  | { type: 'idea:add'; idea: Idea; event: IdeaEvent; messages: Message[] }
+  | { type: 'idea:update'; idea: Idea; event?: IdeaEvent; messages: Message[] }
+  | { type: 'idea:seen'; userId: string; ideaId: string; at: string }
   | { type: 'read'; userId: string; threadId: string; at: string }
   | { type: 'setUser'; userId: string }
   | { type: 'setWeights'; weights: Weights }
@@ -62,6 +69,17 @@ function reducer(state: PersistedState, a: Action): PersistedState {
       }
     case 'post':
       return { ...state, messages: [...state.messages, a.message] }
+    case 'idea:add':
+      return { ...state, ideas: [...state.ideas, a.idea], ideaLog: [...state.ideaLog, a.event], messages: [...state.messages, ...a.messages] }
+    case 'idea:update':
+      return {
+        ...state,
+        ideas: state.ideas.map((i) => (i.id === a.idea.id ? a.idea : i)),
+        ideaLog: a.event ? [...state.ideaLog, a.event] : state.ideaLog,
+        messages: [...state.messages, ...a.messages],
+      }
+    case 'idea:seen':
+      return { ...state, ideaSeen: { ...state.ideaSeen, [a.userId]: { ...state.ideaSeen[a.userId], [a.ideaId]: a.at } } }
     case 'read':
       return { ...state, reads: { ...state.reads, [a.userId]: { ...state.reads[a.userId], [a.threadId]: a.at } } }
     case 'setUser':
@@ -79,9 +97,13 @@ function load(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedState
       if (parsed.version === 1 && Array.isArray(parsed.history) && parsed.assignments && parsed.weights) {
-        // State saved before messaging and escalation existed: fill in the new parts.
+        // State saved before messaging, escalation or ideas existed: fill in the new parts.
+        const seedIdeas = createSeedIdeas()
         return {
           ...parsed,
+          ideas: Array.isArray(parsed.ideas) ? parsed.ideas : seedIdeas.ideas,
+          ideaLog: Array.isArray(parsed.ideaLog) ? parsed.ideaLog : seedIdeas.ideaLog,
+          ideaSeen: parsed.ideaSeen ?? {},
           messages: Array.isArray(parsed.messages) ? parsed.messages : createSeedMessages(),
           escalations: Array.isArray(parsed.escalations) ? parsed.escalations : [],
           reads: parsed.reads ?? {},
@@ -123,12 +145,22 @@ interface Store {
   unread: { total: number; byThread: Record<string, number> }
   /** Escalations waiting for the lead's first response. */
   pendingEscalations: number
+  /** Ideas as the active user may see them. Anonymous authors are never included. */
+  ideas: IdeaView[]
+  ideaEvents: IdeaEventView[] // newest first
+  /** Status changes the active user has not seen yet on their own ideas. */
+  ideaNotices: number
   getStaff: (id: string) => Staff
   logAction: (customerId: string, type: HistoryType, note: string, followUpDate?: string) => boolean
   reassign: (customerId: string, toRepId: string) => boolean
   escalate: (customerId: string, reason: EscalationReason, urgency: EscalationUrgency, note: string) => boolean
   respondToEscalation: (escalationId: string, action: EscalationAction, note: string) => boolean
   postMessage: (threadId: string, text: string) => boolean
+  submitIdea: (draft: IdeaDraft) => boolean
+  toggleIdeaVote: (ideaId: string) => boolean
+  commentOnIdea: (ideaId: string, text: string) => boolean
+  setIdeaStatus: (ideaId: string, status: IdeaStatus, reason: string) => boolean
+  dismissIdeaNotice: (ideaId: string) => void
   markThreadRead: (threadId: string) => void
   setUser: (id: string) => void
   setWeights: (w: Weights) => void
@@ -220,6 +252,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [state.messages, state.reads, user.id, involved])
 
   const pendingEscalations = state.escalations.filter((e) => e.status === 'Pending').length
+
+  const ideas = useMemo(
+    () => state.ideas.map((i) => toIdeaView(i, user.id, state.ideaSeen[user.id] ?? {}, (id) => getStaff(id).name)),
+    [state.ideas, state.ideaSeen, user.id, getStaff],
+  )
+  const ideaEvents = useMemo(
+    () => [...state.ideaLog].sort((a, b) => b.at.localeCompare(a.at)).map((e) => toEventView(e, (id) => getStaff(id).name)),
+    [state.ideaLog, getStaff],
+  )
+  const ideaNotices = ideas.filter((i) => i.notice).length
 
   const logAction: Store['logAction'] = useCallback(
     (customerId, type, note, followUpDate) => {
@@ -352,6 +394,64 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [can.message, user.id],
   )
 
+  const submitIdea: Store['submitIdea'] = useCallback(
+    (draft) => {
+      if (!can.ideas) return false
+      const made = createIdea(draft, user.id, crypto.randomUUID(), Date.now())
+      if (!made) return false
+      const { idea, event } = made
+      // The Team channel never shows the author of an anonymous idea.
+      const who = idea.anonymous ? 'Someone posted an idea anonymously' : `${user.name} shared an idea`
+      const text = `${who}: "${ideaTitle(idea.problem)}" (${idea.category}, ${idea.impact} impact). See the Ideas page.`
+      dispatch({ type: 'idea:add', idea, event, messages: [{ ...sysMessage(TEAM_THREAD, user.id, text) }] })
+      return true
+    },
+    [can.ideas, user.id, user.name],
+  )
+
+  const toggleIdeaVote: Store['toggleIdeaVote'] = useCallback(
+    (ideaId) => {
+      const idea = state.ideas.find((i) => i.id === ideaId)
+      if (!can.ideas || !idea) return false
+      dispatch({ type: 'idea:update', idea: toggleVote(idea, user.id), messages: [] })
+      return true
+    },
+    [can.ideas, state.ideas, user.id],
+  )
+
+  const commentOnIdea: Store['commentOnIdea'] = useCallback(
+    (ideaId, text) => {
+      const idea = state.ideas.find((i) => i.id === ideaId)
+      if (!can.ideas || !idea) return false
+      const updated = addComment(idea, { id: crypto.randomUUID(), staffId: user.id, text, at: new Date().toISOString() })
+      if (!updated) return false
+      dispatch({ type: 'idea:update', idea: updated, messages: [] })
+      return true
+    },
+    [can.ideas, state.ideas, user.id],
+  )
+
+  const setIdeaStatus: Store['setIdeaStatus'] = useCallback(
+    (ideaId, status, reason) => {
+      const idea = state.ideas.find((i) => i.id === ideaId)
+      if (!can.manageIdeas || !idea) return false
+      const result = changeStatus(idea, user, status, reason, Date.now())
+      if (!result) return false
+      const why = result.idea.statusReason
+      const text = `${user.name} moved the idea "${ideaTitle(idea.problem)}" to ${status}${why ? `: ${why}${/[.!?]$/.test(why) ? '' : '.'}` : '.'}`
+      // An anonymous idea's author is never mentioned, so the feed cannot reveal them.
+      const mentions = idea.anonymous || idea.authorId === user.id ? [] : [idea.authorId]
+      dispatch({ type: 'idea:update', idea: result.idea, event: result.event, messages: [sysMessage(TEAM_THREAD, user.id, text, mentions)] })
+      return true
+    },
+    [can.manageIdeas, state.ideas, user],
+  )
+
+  const dismissIdeaNotice = useCallback(
+    (ideaId: string) => dispatch({ type: 'idea:seen', userId: user.id, ideaId, at: new Date().toISOString() }),
+    [user.id],
+  )
+
   const markThreadRead = useCallback(
     (threadId: string) => {
       if (!unread.byThread[threadId]) return // nothing new: avoids a render loop
@@ -374,12 +474,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     messages: state.messages,
     unread,
     pendingEscalations,
+    ideas,
+    ideaEvents,
+    ideaNotices,
     getStaff,
     logAction,
     reassign,
     escalate,
     respondToEscalation,
     postMessage,
+    submitIdea,
+    toggleIdeaVote,
+    commentOnIdea,
+    setIdeaStatus,
+    dismissIdeaNotice,
     markThreadRead,
     setUser: (id) => dispatch({ type: 'setUser', userId: id }),
     setWeights: (weights) => {

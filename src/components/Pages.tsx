@@ -83,7 +83,33 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
         <p className="ml-auto text-sm text-slate-600" aria-live="polite">{filtered.length} of {history.length} entries</p>
       </div>
       <HistoryTable entries={filtered} onOpen={onOpen} />
+      <IdeaLog />
     </div>
+  )
+}
+
+/** Visible log of idea submissions, status changes and decisions. The author of an anonymous idea shows as Anonymous. */
+function IdeaLog() {
+  const { ideaEvents, ideas, now } = useStore()
+  return (
+    <section aria-labelledby="idealog-h">
+      <h2 id="idealog-h" className="mb-2 text-sm font-semibold text-slate-900">Idea activity</h2>
+      {ideaEvents.length === 0 ? <p className="text-sm text-slate-500">No idea activity yet.</p> : (
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
+          {ideaEvents.map((e) => {
+            const idea = ideas.find((i) => i.id === e.ideaId)
+            return (
+              <li key={e.id} className="px-4 py-2 text-sm">
+                <span className="font-semibold text-slate-800">{e.actorLabel}</span> · {e.type}
+                {idea && <> · <a href="#/ideas" className="text-indigo-700 hover:underline">{idea.problem.length > 60 ? `${idea.problem.slice(0, 59)}…` : idea.problem}</a></>}
+                {e.note && <span className="text-slate-600"> · {e.note}</span>}
+                <span className="block text-xs text-slate-500" title={formatDateTime(e.at)}>{timeAgo(e.at, now)}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
   )
 }
 
