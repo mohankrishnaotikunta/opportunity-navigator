@@ -3,11 +3,14 @@ import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
 } from 'recharts'
 import {
-  funnel, generateInsights, maintenanceCoverage, pct, portfolioAverages, quadrantOf, signalMix, stakeByType, teamPerformance, versionHealth,
+  funnel, generateInsights, highValueLowLikelihood, likelihoodBands, maintenanceCoverage, pct, portfolioAverages, quadrantOf, signalMix, stakeByType, teamPerformance, versionHealth,
 } from '../lib/analytics'
 import { shortName } from '../lib/copy'
 import { useStore } from '../lib/store'
 import { urgencyColor } from './charts'
+import { BandChip } from './Likelihood'
+import { LIKELIHOOD_DISCLAIMER } from '../lib/constants'
+import { PriorityBadge } from './ui'
 import { ScoreBreakdown } from './ScoreBreakdown'
 
 const axis = { fontSize: 12, fill: '#475569' }
@@ -36,6 +39,9 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const signals = signalMix(analyses)
   const fn = funnel(rows)
   const avgs = portfolioAverages(analyses)
+  const bands = likelihoodBands(rows)
+  const lowValue = highValueLowLikelihood(rows)
+  const highCount = (k: 'upgrade' | 'renew') => bands.find((b) => b.band === 'High')![k]
   const insights = generateInsights(rows)
   const team = teamPerformance({ staff, history, assignments, escalations, statuses: Object.fromEntries(rows.map((r) => [r.analysis.customer.id, r.status])) })
 
@@ -187,6 +193,51 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
         </Card>
 
         <Card
+          title="Customers by likelihood band"
+          caption={`${highCount('upgrade')} customer${highCount('upgrade') === 1 ? ' is' : 's are'} likely to upgrade or migrate and ${highCount('renew')} to renew or buy maintenance. ${LIKELIHOOD_DISCLAIMER}.`}
+          summary={bands.map((b) => `${b.band}: ${b.upgrade} upgrade or migrate, ${b.renew} renew`).join('; ')}
+        >
+          <div style={h(240)}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={bands} margin={{ left: -16, right: 8 }} accessibilityLayer={false}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis dataKey="band" tick={axis} />
+                <YAxis allowDecimals={false} tick={axis} />
+                <Tooltip {...tip} />
+                <Legend />
+                <Bar dataKey="upgrade" name="Upgrade or migrate" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="renew" name="Renew or maintenance" fill="#0891b2" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-900">High priority or high stake, but low likelihood</h2>
+          <p className="mt-1 text-sm text-slate-700">
+            <span className="font-semibold">So what: </span>
+            {lowValue.length ? `${lowValue.length} valuable account${lowValue.length === 1 ? '' : 's'} (${lowValue.reduce((s, x) => s + x.row.analysis.customer.licenses, 0)} licenses) will not act on their own and need a different approach.` : 'No valuable account has a low likelihood.'}
+          </p>
+          {lowValue.length === 0 ? <p className="py-6 text-center text-sm text-slate-500">Nothing to show.</p> : (
+            <ul className="mt-3 space-y-3">
+              {lowValue.map(({ row: r, approach }) => (
+                <li key={r.analysis.customer.id} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => onOpen(r.analysis.customer.id)} className="font-semibold text-indigo-700 hover:underline">{r.analysis.customer.name}</button>
+                    <PriorityBadge priority={r.analysis.priority} score={r.analysis.scores.overall} />
+                    <BandChip band={r.likelihood.best.band} />
+                    <span className="text-xs text-slate-500">{r.analysis.customer.licenses} licenses · impact {r.analysis.scores.impact} · {r.likelihood.confidence.level} confidence</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-700"><span className="font-semibold">Try instead: </span>{approach}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-slate-500">Valuable means High priority, or a commercial impact score of 60 or more. {LIKELIHOOD_DISCLAIMER}.</p>
+        </section>
+
+        <Card
+          wide={!can.teamDashboard}
           title="Funnel from logged actions (customers)"
           caption={`${fn.stages[1].count} of ${fn.stages[0].count} customers have been approached, ${fn.stages[2].count} reached a quote and ${fn.stages[3].count} won. ${fn.delayed} delayed, ${fn.escalated} escalated.`}
           summary={`${fn.stages.map((s) => `${s.label}: ${s.count}`).join(', ')}. Delayed ${fn.delayed}. Escalated ${fn.escalated}.`}
@@ -239,7 +290,6 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
         )}
 
         <Card
-          wide={!can.teamDashboard}
           title="Score breakdown by customer"
           caption={picked && topRule ? `${picked.customer.name}'s biggest single driver is "${topRule.label}" (+${topRule.points}); scores are compared with the portfolio average.` : 'No customer selected.'}
           summary={picked ? `${picked.customer.name}: urgency ${picked.scores.urgency}, intent ${picked.scores.intent}, impact ${picked.scores.impact}` : 'No data'}

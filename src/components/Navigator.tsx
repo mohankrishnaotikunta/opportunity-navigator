@@ -6,10 +6,12 @@ import type { EngagementStatus, OpportunityType } from '../lib/types'
 import { ActivityFeed } from './ActivityFeed'
 import { BubbleMap, PipelineDonut } from './charts'
 import { TuneScoring } from './TuneScoring'
+import { LikelihoodMini } from './Likelihood'
+import type { LikelihoodState } from '../lib/likelihood'
 import { Avatar, btnPrimary, btnSecondary, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
 
 const OPP_TYPES: OpportunityType[] = ['Upgrade Lead', 'Renewal', 'Support-to-Sale', 'Cross-sell', 'Win-back', 'Migrate off EOL', 'Nurture']
-type Sort = 'priority' | 'licenses' | 'urgency'
+type Sort = 'priority' | 'licenses' | 'urgency' | 'likelihood'
 
 function SummaryStrip({ rows }: { rows: Row[] }) {
   const open = rows.filter((r) => r.status !== 'Closed / Won')
@@ -66,6 +68,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
         <ScoreBar label="Intent" value={a.scores.intent} compact />
         <ScoreBar label="Impact" value={a.scores.impact} compact />
       </div>
+      <LikelihoodMini likelihood={row.likelihood} />
       {row.escalation && (
         <p className="mt-3 rounded-md bg-violet-50 px-2.5 py-1.5 text-xs text-violet-900">
           <span className="font-semibold">Escalated</span> to {row.rep.name}, raised by {row.raisedBy?.name}: {row.escalation.reason}
@@ -92,6 +95,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
   const [type, setType] = useState<OpportunityType | ''>('')
   const [status, setStatus] = useState<EngagementStatus | null>(null)
   const [repId, setRepId] = useState('')
+  const [band, setBand] = useState<LikelihoodState | ''>('')
   const [mine, setMine] = useState(can.defaultMine)
   const [sort, setSort] = useState<Sort>('priority')
   const [view, setView] = useState<'list' | 'map'>('list')
@@ -105,18 +109,21 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
         (!type || x.analysis.opportunityType === type) &&
         (!status || x.status === status) &&
         (!repId || x.rep.id === repId) &&
+        (!band || x.likelihood.best.band === band) &&
         (!mine || x.rep.id === user.id),
     )
     if (sort === 'licenses') r = [...r].sort((a, b) => b.analysis.customer.licenses - a.analysis.customer.licenses)
+    if (sort === 'likelihood') r = [...r].sort((a, b) => b.likelihood.best.score - a.likelihood.best.score)
     if (sort === 'urgency') r = [...r].sort((a, b) => b.analysis.scores.urgency - a.analysis.scores.urgency)
     return r
-  }, [rows, type, status, repId, mine, sort, user.id])
+  }, [rows, type, status, repId, band, mine, sort, user.id])
 
-  const filtersActive = !!(type || status || repId || mine)
+  const filtersActive = !!(type || status || repId || band || mine)
   const clear = () => {
     setType('')
     setStatus(null)
     setRepId('')
+    setBand('')
     setMine(false)
   }
   const sel = 'rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800 shadow-sm'
@@ -149,11 +156,19 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
               </select>
             </label>
             <label className="text-xs font-medium text-slate-600">
+              Likelihood to act
+              <select className={`${sel} mt-1 block`} value={band} onChange={(e) => setBand(e.target.value as LikelihoodState | '')} title="Best of the upgrade and renew likelihoods. Estimate based on activity signals, not a trained model.">
+                <option value="">Any likelihood</option>
+                {(['High', 'Medium', 'Low', 'Won', 'Lost'] as const).map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className="text-xs font-medium text-slate-600">
               Sort by
               <select className={`${sel} mt-1 block`} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                 <option value="priority">Priority</option>
                 <option value="licenses">License count</option>
                 <option value="urgency">Urgency</option>
+                <option value="likelihood">Likelihood to act</option>
               </select>
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
@@ -173,7 +188,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
           </div>
 
           <p className="text-sm text-slate-600" aria-live="polite">
-            Showing {visible.length} of {rows.length} customers, ranked by {sort === 'priority' ? 'priority score' : sort === 'licenses' ? 'license count' : 'urgency'}.
+            Showing {visible.length} of {rows.length} customers, ranked by {sort === 'priority' ? 'priority score' : sort === 'licenses' ? 'license count' : sort === 'likelihood' ? 'likelihood to act (best of upgrade and renew)' : 'urgency'}.
           </p>
 
           {visible.length === 0 ? (

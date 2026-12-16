@@ -1,4 +1,5 @@
-import { QUADRANT_SPLIT } from './constants'
+import { LIKELIHOOD, QUADRANT_SPLIT } from './constants'
+import { differentApproach, type Likelihood, type LikelihoodState } from './likelihood'
 import { isTouch } from './status'
 import type {
   Analysis,
@@ -200,4 +201,31 @@ export function generateInsights(rows: AnalyticsRow[]): string[] {
   const escalated = rows.filter((r) => r.status === 'Escalated').length
   if (escalated) out.push(`${escalated} account${escalated === 1 ? ' is' : 's are'} currently escalated to the team lead.`)
   return out
+}
+
+// ---------- likelihood ----------
+export const LIKELIHOOD_STATES: LikelihoodState[] = ['High', 'Medium', 'Low', 'Won', 'Lost', 'N/A']
+
+export interface LikelihoodRow extends AnalyticsRow {
+  likelihood: Likelihood
+}
+
+/** Customers per likelihood band, for each of the two likelihoods. */
+export function likelihoodBands(rows: LikelihoodRow[]) {
+  return LIKELIHOOD_STATES.map((band) => ({
+    band,
+    upgrade: rows.filter((r) => r.likelihood.upgrade.band === band).length,
+    renew: rows.filter((r) => r.likelihood.renew.band === band).length,
+  }))
+}
+
+/**
+ * Accounts that matter (High priority, or a commercial impact score at or above the threshold)
+ * but are unlikely to act on their own, largest first. They need a different approach.
+ */
+export function highValueLowLikelihood(rows: LikelihoodRow[]) {
+  return rows
+    .filter((r) => r.likelihood.best.band === 'Low' && (r.analysis.priority === 'High' || r.analysis.scores.impact >= LIKELIHOOD.valuableImpactMin))
+    .sort((a, b) => b.analysis.customer.licenses - a.analysis.customer.licenses)
+    .map((r) => ({ row: r, approach: differentApproach(r.analysis, r.likelihood) }))
 }

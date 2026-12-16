@@ -67,3 +67,62 @@ export const QUADRANT_SPLIT = 50
 
 export const TEAM_THREAD = 'team'
 export const SYSTEM_SENDER = 'system'
+
+/**
+ * "Likelihood to act": a transparent, rule-based heuristic. Not a trained model.
+ * Every number here is a judgement call, listed in the README.
+ */
+export const LIKELIHOOD = {
+  baseline: 25,
+  highMin: 60,
+  mediumMin: 35,
+  /** A Low-likelihood account is "valuable" when it is High priority or its commercial impact score is at least this. */
+  valuableImpactMin: 60,
+  /** Likelihood to upgrade (or migrate, for end-of-life products). */
+  upgrade: {
+    freshUpgradePage: 30,
+    upgradePage: 20,
+    trialDownload: 15,
+    supportRequest: 10,
+    docsDownload: 5,
+    renewalWindow: 10,
+    noActivity: -25,
+    majorBehind: 15,
+    behind: 8,
+    maintenanceGap: 10,
+    endOfLife: 15,
+  },
+  /** Likelihood to renew, or to buy maintenance when it has lapsed. */
+  renew: {
+    renewalDue: 30,
+    supportRequest: 15,
+    upgradeIntent: 10,
+    docsDownload: 8,
+    noActivity: -25,
+    maintenanceActive: 20,
+    maintenanceLapsed: -10,
+    endOfLife: -15,
+  },
+  /** Adjustments from logged staff actions. Each action type counts once. */
+  feedback: {
+    'Demo booked': { upgrade: 20, renew: 10 },
+    'Quote opened': { upgrade: 10, renew: 10 },
+    'Quote sent': { upgrade: 15, renew: 15 },
+    /** "No answer" and "Left voicemail" count as tries; from the second try each extra try costs this much, down to the cap. */
+    noAnswerMinTries: 2,
+    noAnswerPerExtraTry: -10,
+    noAnswerCap: -30,
+  },
+  /** Confidence points: more independent signals that agree means more confidence. */
+  confidence: {
+    strongSignal: 2,
+    weakSignal: 1,
+    agreement: 1,
+    oneFeedback: 1,
+    manyFeedback: 2,
+    highMin: 3,
+    mediumMin: 2,
+  },
+} as const
+
+export const LIKELIHOOD_DISCLAIMER = 'Estimate based on activity signals, not a trained model'

@@ -7,6 +7,7 @@ import { EmailButton, QuoteButton } from './QuoteAndEmail'
 import { ThreadView, SIMULATED_NOTE } from './Chat'
 import { EscalateButton, EscalationBanner } from './Escalation'
 import { ScoreBreakdown } from './ScoreBreakdown'
+import { LikelihoodPanel } from './Likelihood'
 import { portfolioAverages } from '../lib/analytics'
 import { LogForm, Timeline } from './LogAndHistory'
 import { DENIED_REASON } from '../lib/permissions'
@@ -185,6 +186,9 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
           <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Score breakdown vs portfolio average</h4>
           <div className="mt-2"><ScoreBreakdown analysis={a} averages={averages} /></div>
         </Section>
+
+        {/* Likelihood to act */}
+        <Section n={11} title="Likelihood to act"><LikelihoodPanel likelihood={row.likelihood} /></Section>
 
         {/* 7. Action buttons */}
         <Section n={7} title="Take action">

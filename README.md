@@ -110,14 +110,80 @@ Unread state is stored per user and per thread, so it changes when you switch us
 - Escalated customers get a badge on their card and are counted in the summary strip, the donut and the funnel. A **Pending** escalation with no response after 2 days counts as **Delayed**; an accepted one does not.
 - The older "Escalated" option in the log-action dropdown is unchanged: it is just a logged note and does not start this workflow.
 
+## Likelihood to act
+
+> **Estimate based on activity signals, not a trained model.** With seven customers and no win/loss history there is nothing to train on. This is a transparent rule-based heuristic, shown as bands (Low / Medium / High) with the internal 0 to 100 score beside it. Do not read the numbers as probabilities.
+
+Priority answers "how much should we care". Likelihood answers "how likely is this customer to act". They are separate, and **the existing urgency / intent / impact scores are unchanged**. The logic is pure and tested: `assessLikelihood` in `src/lib/likelihood.ts` (re-exported from `scoring.ts`), with every weight in `LIKELIHOOD` in `src/lib/constants.ts`.
+
+Each customer gets two likelihoods, each with a score, a band and a list of drivers with their signed points (shown in the customer panel, "Likelihood to act"):
+
+- **Upgrade** (or **Migrate** for an end-of-life product), and
+- **Renew** (or **Buy maintenance** when maintenance has lapsed).
+
+Both start from a baseline of 25 and add or subtract points. **High is 60 or more, Medium is 35 or more, otherwise Low.** The list filter and sort use the stronger of the two.
+
+| Likelihood | Rule | Points |
+|---|---|---|
+| Upgrade / migrate | Upgrade-page visit within 2 days | +30 |
+| | Older upgrade-page visit | +20 |
+| | Downloaded a trial | +15 |
+| | Asked for technical help | +10 |
+| | Renewal due within 30 days (chance to bundle) | +10 |
+| | Downloaded documentation | +5 |
+| | No recent activity | -25 |
+| | 2 or more major versions behind | +15 |
+| | Behind the latest version | +8 |
+| | No maintenance (an upgrade can restart it) | +10 |
+| | End-of-life product: route to migration | +15 (replaces the version rules) |
+| | Already on the latest version | Not applicable |
+| Renew / maintenance | Renewal due within 30 days | +30 |
+| | Asked for technical help | +15 |
+| | Upgrade-page visit or trial (actively evaluating) | +10 |
+| | Downloaded documentation | +8 |
+| | No recent activity | -25 |
+| | Maintenance active (renewing is the default) | +20 |
+| | Maintenance already lapsed | -10 |
+| | End-of-life product | -15 |
+
+**Confidence** (Low / Medium / High) says how many independent signals agree: a clear activity signal is 2 points, a weak one (documentation) is 1, no activity is 0; +1 when account facts (version, maintenance or renewal date) agree with the signal; +1 for one staff action that backs it up, +2 for several. 3 or more is High, 2 is Medium, otherwise Low. So an account with only a docs download, or with no activity (Evergreen), is Low.
+
+**Feedback from staff actions** adjusts both likelihoods and appears in the drivers list as "Staff action". Each action type counts once.
+
+| Logged action | Upgrade | Renew |
+|---|---|---|
+| Demo booked | +20 | +10 |
+| Quote opened | +10 | +10 |
+| Quote sent | +15 | +15 |
+| No answer or Left voicemail (from the 2nd try) | -10 per extra try, max -30 | same |
+| Won | set to **Won** (100) | set to **Won** |
+| Not interested | set to **Lost** (0) | set to **Lost** |
+
+The latest of Won or Not interested decides. Confidence becomes High once an outcome is logged.
+
+**Where it shows:** a two-row indicator on each card; the full gauges, confidence and drivers in the customer panel; on Analytics, a chart of customers by likelihood band and a "High priority or high stake, but low likelihood" list with a suggested different approach (valuable means High priority, or an impact score of 60 or more, which is how Evergreen qualifies); and a Likelihood filter and sort on the Navigator list.
+
+### Result with the seed data
+
+| Customer | Upgrade / migrate | Renew / maintenance | Confidence |
+|---|---|---|---|
+| Atlas Manufacturing | High (80) | Low (25) | High |
+| Apex Pharmaceuticals | Medium (43) | High (75) | High |
+| Horizon Foods | Medium (53) | Low (30) | High |
+| Meridian Automotive | n/a (already current) | Medium (55) | Medium |
+| Summit Energy | n/a (already current) | Medium (53) | Low |
+| Evergreen Utilities | Low (25) | Low (0) | Low |
+| Blue Ridge Packaging | Migrate: Low (25) | Low (0) | Low |
+
 ## Project layout
 
-- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
+- `src/lib/` pure logic: `scoring.ts`, `parse.ts`, `status.ts`, `analytics.ts`, `likelihood.ts`, `escalation.ts`, `messaging.ts`, `copy.ts` (narratives, playbooks, email drafts), `permissions.ts`, `seed.ts`, `store.tsx` (state and persistence)
 - `src/components/` UI
 - Tests: `src/lib/*.test.ts`
 
 ## Known limitations
 
+- **The likelihood is not a trained model.** It is a hand-written rule set, so the points are opinions, not measured probabilities, and the bands will be wrong for some accounts. To make it a real model we would need: real **win/loss history** (which customers upgraded or renewed, and what they did beforehand), **product usage data** (installs, active use, version in the field, support tickets with dates), **contract values and renewal dates** (so impact is revenue, not license count), and enough customers (hundreds, not seven) to learn from. Until then, treat it as a structured way to explain a judgement.
 - **Messaging is simulated.** Chat, unread counts and escalation notifications work inside one browser only; two real people on two machines would not see each other's messages.
 - **Escalation notifications are badges only.** There is no email or push notification, and there is a single team lead (the Sales Manager).
 - **Analytics rely on seven customers.** Team metrics (for example average days to first touch) are based on very few events and use each account's current owner, so an escalation resets the clock.

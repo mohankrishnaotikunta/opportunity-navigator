@@ -192,3 +192,5 @@ export function analyzeCustomer(c: Customer, weights: Weights = DEFAULT_WEIGHTS)
 export function rankCustomers(customers: Customer[], weights: Weights = DEFAULT_WEIGHTS): Analysis[] {
   return customers.map((c) => analyzeCustomer(c, weights)).sort((a, b) => b.scores.overall - a.scores.overall)
 }
+
+export * from "./likelihood"

@@ -4,7 +4,7 @@ import { activeEscalation, respond, type EscalationAction } from './escalation'
 import { getLead, parseMentions, unreadByThread, unreadTotal } from './messaging'
 import { PERMISSIONS, type Permissions } from './permissions'
 import { createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
-import { analyzeCustomer } from './scoring'
+import { analyzeCustomer, assessLikelihood, type Likelihood } from './scoring'
 import { deriveStatus, lastTouch } from './status'
 import type {
   Analysis,
@@ -101,6 +101,7 @@ export interface Row {
   status: EngagementStatus
   history: HistoryEntry[] // newest first
   lastTouch?: HistoryEntry
+  likelihood: Likelihood
   /** The open (Pending or Accepted) escalation, if any. */
   escalation?: Escalation
   /** Who raised the open escalation. */
@@ -198,6 +199,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         status: deriveStatus(h, assignment.assignedAt, now, escalation),
         history: h,
         lastTouch: lastTouch(h),
+        likelihood: assessLikelihood(analysis, h),
         escalation,
         raisedBy: escalation ? getStaff(escalation.raisedBy) : undefined,
       }
