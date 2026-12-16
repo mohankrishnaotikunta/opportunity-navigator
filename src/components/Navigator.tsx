@@ -117,7 +117,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="space-y-4">
       <SummaryStrip rows={rows} />
       <div className="grid gap-4 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8 lg:order-1 order-2">
+        <div className="space-y-4 lg:col-span-8">
           <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
             <label className="text-xs font-medium text-slate-600">
               Opportunity type
@@ -186,7 +186,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
             </ol>
           )}
         </div>
-        <aside className="space-y-4 lg:col-span-4 lg:order-2 order-1">
+        <aside className="space-y-4 lg:col-span-4">
           <PipelineDonut rows={rows} selected={status} onSelect={setStatus} />
           <ActivityFeed onOpen={onOpen} />
         </aside>

@@ -12,7 +12,7 @@ export function Header({ hash }: { hash: string }) {
     { href: `#/staff/${user.id}`, label: 'My profile', active: hash.startsWith('#/staff') },
   ]
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="z-20 md:sticky md:top-0 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
         <a href="#/" className="flex items-center gap-2 font-bold text-slate-900">
           <span aria-hidden className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">◆</span>
