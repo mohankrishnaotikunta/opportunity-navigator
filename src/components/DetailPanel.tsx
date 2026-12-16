@@ -3,6 +3,7 @@ import { timeAgo } from '../lib/format'
 import { playbook, whatHappened, whyItMatters } from '../lib/copy'
 import { useStore } from '../lib/store'
 import type { Dimension } from '../lib/types'
+import { EmailButton, QuoteButton } from './QuoteAndEmail'
 import { LogForm, Timeline } from './LogAndHistory'
 import { DENIED_REASON } from '../lib/permissions'
 import { Avatar, Gate, LiveDot, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
@@ -70,7 +71,7 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
         className="slide-in relative flex h-full w-full max-w-xl flex-col overflow-y-auto bg-white shadow-2xl"
       >
         {/* 1. Header */}
-        <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-5 py-4">
+        <header className="border-b border-slate-200 bg-white px-5 py-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -174,6 +175,14 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
               Blend: {Math.round((weights.urgency / wTotal) * 100)}% urgency, {Math.round((weights.intent / wTotal) * 100)}% intent, {Math.round((weights.impact / wTotal) * 100)}% impact. High is 55+, Medium is 35+.
             </span>
           </p>
+        </Section>
+
+        {/* 7. Action buttons */}
+        <Section n={7} title="Take action">
+          <div className="space-y-3">
+            <EmailButton row={row} />
+            <QuoteButton row={row} />
+          </div>
         </Section>
 
         {/* 8. Log your action */}
