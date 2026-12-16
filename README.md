@@ -87,6 +87,20 @@ Derived from the history, never stored: **To approach** (no outreach yet), **App
 
 Gated buttons are disabled with a tooltip that says why.
 
+## Today screen and navigation
+
+The app opens on **Today**, built for a busy rep: "what is going on, how many customers need me, what do I do first".
+
+- **Greeting and summary**: "Good morning, Priya. 2 customers need you today." plus one sentence on what customers did (taken from the PDF activity text).
+- **Four tiles** (Need action today, Follow-ups due, Delayed, Escalated to you / Waiting on your lead). Click one to filter the plan.
+- **Your plan for today**: at most 7 tasks, highest first. Each has one action in plain words, the customer, a priority chip, the reason, a time estimate, **Open** and **Done**. Done opens a quick log (what you did, optional note and follow-up date), saves it as normal history and moves the task to **Done today** with a progress bar.
+- **What's happening**: "Needs your reply" (escalations waiting for you and unread @mentions) above the latest activity.
+- **Where your customers stand**: small donut. A slice opens Customers filtered by that status.
+
+How tasks are chosen (`src/lib/today.ts`, pure and tested): one task per customer, using the most urgent reason. Escalation waiting for you (+100) > unanswered escalation you raised, 2+ days (+60) > unread @mention (+35) > renewal within 30 days (+25) > follow-up due (+20) > delayed (+15) > High or Medium priority not yet approached. The score is the existing overall priority score plus that bonus, so **scoring logic is unchanged**. Closed customers, Low priority customers with nothing due, and customers you already contacted today are left out. Reps and Account Managers see their own accounts; managers and execs see everyone's.
+
+Navigation has five items: **Today**, **Customers** (the previous Navigator list, map and filters), **Team** (Chat, Escalations, Ideas, Team performance), **Insights** (analytics) and **Activity**. Old links such as `#/ideas`, `#/escalations` and `#/analytics` still work. Search (press `/`), **Drop an idea** and the chat button stay in the top bar. Tune scoring, switching user, theme and Reset demo data are in the profile menu at the top right. On phones the sidebar becomes a bottom bar.
+
 ## Analytics
 
 The **Analytics** page (nav item) shows, each with a one-line "so what" caption: maintenance coverage by product, version health by product, licenses at stake by opportunity type, signal mix, a priority matrix (x = intent, y = impact, size = licenses, colour = urgency, quadrants Act now / Protect / Nurture / Monitor split at 50), a funnel built from logged actions, team performance (Sales Manager and Exec only), a per-customer score breakdown (stacked rule contributions with a portfolio-average marker; also shown in the customer detail panel), and a **Key insights** box whose sentences are generated in code from the numbers (`generateInsights` in `src/lib/analytics.ts`).

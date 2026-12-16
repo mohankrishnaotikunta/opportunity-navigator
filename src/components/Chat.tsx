@@ -115,7 +115,7 @@ export function ChatDrawer({ onClose, initialThread }: { onClose: () => void; in
       tabIndex={-1}
       role="dialog"
       aria-label="Team messages"
-      className="fixed bottom-4 right-4 z-30 flex max-h-[85vh] w-[400px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      className="fixed bottom-20 right-4 z-30 flex max-h-[80vh] md:bottom-4 md:max-h-[85vh] w-[400px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl"
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
         {thread !== null && (

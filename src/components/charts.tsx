@@ -7,21 +7,27 @@ export function PipelineDonut({
   rows,
   selected,
   onSelect,
+  statuses = STATUSES,
+  title = 'Engagement pipeline',
+  hint = 'Click a slice or a legend item to filter the list.',
 }: {
   rows: Row[]
   selected: EngagementStatus | null
   onSelect: (s: EngagementStatus | null) => void
+  statuses?: EngagementStatus[]
+  title?: string
+  hint?: string
 }) {
-  const data = STATUSES.map((s) => ({ name: s, value: rows.filter((r) => r.status === s).length }))
-  const total = rows.length
+  const data = statuses.map((s) => ({ name: s, value: rows.filter((r) => r.status === s).length }))
+  const total = data.reduce((n, d) => n + d.value, 0)
   const summary = data.map((d) => `${d.name}: ${d.value}`).join(', ')
   const toggle = (s: EngagementStatus) => onSelect(selected === s ? null : s)
   const visible = data.filter((d) => d.value > 0)
 
   return (
     <section aria-labelledby="pipeline-h" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 id="pipeline-h" className="text-sm font-semibold text-slate-900">Engagement pipeline</h2>
-      <p className="text-xs text-slate-500">Click a slice or a legend item to filter the list.</p>
+      <h2 id="pipeline-h" className="text-sm font-semibold text-slate-900">{title}</h2>
+      <p className="text-xs text-slate-500">{hint}</p>
       <div className="relative mx-auto mt-2 h-44 w-44" role="img" aria-label={`Engagement pipeline donut chart. ${summary}.`}>
         <ResponsiveContainer width="100%" height="100%">
           <PieChart accessibilityLayer={false}>

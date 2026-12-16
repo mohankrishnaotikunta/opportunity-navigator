@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
 import { SYSTEM_SENDER, TEAM_THREAD } from './constants'
 import { activeEscalation, respond, type EscalationAction } from './escalation'
-import { getLead, parseMentions, unreadByThread, unreadTotal } from './messaging'
+import { getLead, isUnread, isSystem, parseMentions, unreadByThread, unreadTotal } from './messaging'
+import type { MentionItem } from './today'
 import { PERMISSIONS, type Permissions } from './permissions'
 import { addComment, changeStatus, createIdea, ideaTitle, toEventView, toggleVote, toIdeaView, type IdeaDraft, type IdeaEventView, type IdeaView } from './ideas'
 import { createSeedIdeas, createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
@@ -143,6 +144,8 @@ interface Store {
   escalations: Escalation[] // newest first
   messages: Message[] // oldest first
   unread: { total: number; byThread: Record<string, number> }
+  /** Unread messages that @mention the active user (newest first). */
+  unreadMentions: MentionItem[]
   /** Escalations waiting for the lead's first response. */
   pendingEscalations: number
   /** Ideas as the active user may see them. Anonymous authors are never included. */
@@ -250,6 +253,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const byThread = unreadByThread(state.messages, user.id, state.reads[user.id] ?? {}, involved)
     return { byThread, total: unreadTotal(byThread) }
   }, [state.messages, state.reads, user.id, involved])
+
+  const unreadMentions = useMemo<MentionItem[]>(() => {
+    const seen = state.reads[user.id] ?? {}
+    return state.messages
+      .filter((m) => m.mentions.includes(user.id) && isUnread(m, user.id, seen, involved))
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map((m) => ({ id: m.id, threadId: m.threadId, fromName: isSystem(m) ? getStaff(m.actorId ?? '').name : getStaff(m.senderId).name, text: m.text, at: m.at }))
+  }, [state.messages, state.reads, user.id, involved, getStaff])
 
   const pendingEscalations = state.escalations.filter((e) => e.status === 'Pending').length
 
@@ -473,6 +484,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     escalations,
     messages: state.messages,
     unread,
+    unreadMentions,
     pendingEscalations,
     ideas,
     ideaEvents,

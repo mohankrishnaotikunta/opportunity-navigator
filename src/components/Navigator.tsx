@@ -5,7 +5,6 @@ import { useStore, type Row } from '../lib/store'
 import type { EngagementStatus, OpportunityType } from '../lib/types'
 import { ActivityFeed } from './ActivityFeed'
 import { BubbleMap, PipelineDonut } from './charts'
-import { TuneScoring } from './TuneScoring'
 import { LikelihoodMini } from './Likelihood'
 import type { LikelihoodState } from '../lib/likelihood'
 import { Avatar, btnPrimary, btnSecondary, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
@@ -90,15 +89,18 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
   )
 }
 
-export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
+export function Navigator({ onOpen, initialStatus = null }: { onOpen: (id: string) => void; initialStatus?: EngagementStatus | null }) {
   const { rows, user, can, staff } = useStore()
   const [type, setType] = useState<OpportunityType | ''>('')
-  const [status, setStatus] = useState<EngagementStatus | null>(null)
+  const [status, setStatus] = useState<EngagementStatus | null>(initialStatus)
   const [repId, setRepId] = useState('')
   const [band, setBand] = useState<LikelihoodState | ''>('')
   const [mine, setMine] = useState(can.defaultMine)
   const [sort, setSort] = useState<Sort>('priority')
   const [view, setView] = useState<'list' | 'map'>('list')
+
+  // Arriving from a Today tile or donut slice pre-selects that status.
+  useEffect(() => setStatus(initialStatus), [initialStatus])
 
   // Switching user resets "mine only" to that role's default.
   useEffect(() => setMine(can.defaultMine), [user.id, can.defaultMine])
@@ -130,6 +132,7 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
 
   return (
     <div className="space-y-4">
+      <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
       <SummaryStrip rows={rows} />
       <div className="grid gap-4 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
@@ -183,7 +186,6 @@ export function Navigator({ onOpen }: { onOpen: (id: string) => void }) {
                   </button>
                 ))}
               </div>
-              <TuneScoring />
             </div>
           </div>
 
