@@ -187,13 +187,15 @@ export interface ImportPlan {
   skipped: number
   /** Rows that need no change when updated. */
   unchanged: number
+  /** Every customer the file loads, as it will be: added, updated or already identical. */
+  loaded: Customer[]
 }
 
 /** What the import would do. Rows with problems are never imported. */
 export function planImport({ drafts, resolutions, existing }: PlanInput): ImportPlan {
   const dups = findDuplicates(drafts, existing)
   const taken = new Set(existing.map((c) => c.id))
-  const plan: ImportPlan = { add: [], update: [], invalid: 0, skipped: 0, unchanged: 0 }
+  const plan: ImportPlan = { add: [], update: [], invalid: 0, skipped: 0, unchanged: 0, loaded: [] }
   const byId = new Map(existing.map((c) => [c.id, c]))
   drafts.forEach((d, i) => {
     if (Object.keys(validateRow(d)).length) { plan.invalid++; return }
@@ -206,6 +208,7 @@ export function planImport({ drafts, resolutions, existing }: PlanInput): Import
       after.name = before.name // the match ignores case and spacing, so keep the name as it is
       if (changedFields(before, after).length === 0) plan.unchanged++
       else plan.update.push({ before, after })
+      plan.loaded.push(after)
       return
     }
     // "update" on a repeat inside the file has nothing to update, so it adds nothing
@@ -213,6 +216,7 @@ export function planImport({ drafts, resolutions, existing }: PlanInput): Import
     const id = makeId(d.customer, d.product, taken)
     taken.add(id)
     plan.add.push(toCustomer(d, id))
+    plan.loaded.push(plan.add[plan.add.length - 1])
   })
   return plan
 }

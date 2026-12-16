@@ -6,7 +6,7 @@ import type { MentionItem } from './today'
 import { PERMISSIONS, type Permissions } from './permissions'
 import { addComment, changeStatus, createIdea, ideaTitle, toEventView, toggleVote, toIdeaView, type IdeaDraft, type IdeaEventView, type IdeaView } from './ideas'
 import { createSeedIdeas, createSeedMessages, createSeedState, SEED_CUSTOMERS, STAFF, type PersistedState } from './seed'
-import { applyImport, latestImport, revertImport } from './importApply'
+import { applyImport } from './importApply'
 import type { ImportPlan } from './importMap'
 import { analyzeCustomer, assessLikelihood, type Likelihood } from './scoring'
 import { deriveStatus, lastTouch } from './status'
@@ -44,7 +44,6 @@ type Action =
   | { type: 'setUser'; userId: string }
   | { type: 'setWeights'; weights: Weights }
   | { type: 'import'; plan: ImportPlan; record: ImportRecord; assigneeId: string; message: Message }
-  | { type: 'undoImport'; importId: string; at: string; message: Message }
   | { type: 'replace'; state: PersistedState }
 
 function reducer(state: PersistedState, a: Action): PersistedState {
@@ -95,10 +94,6 @@ function reducer(state: PersistedState, a: Action): PersistedState {
       return { ...state, weights: a.weights }
     case 'import':
       return { ...applyImport(state, a.plan, a.record, a.assigneeId), messages: [...state.messages, a.message] }
-    case 'undoImport': {
-      const next = revertImport(state, a.importId, a.at)
-      return next === state ? state : { ...next, messages: [...next.messages, a.message] }
-    }
     case 'replace':
       return a.state
   }
@@ -157,10 +152,7 @@ interface Store {
   customerName: (id: string) => string
   /** Imports, newest first. */
   imports: ImportRecord[]
-  /** The newest import that can still be undone. */
-  undoableImport?: ImportRecord
-  importCustomers: (fileName: string, plan: ImportPlan) => { id: string; added: number; updated: number; high: number } | null
-  undoImport: (importId: string) => boolean
+  importCustomers: (fileName: string, plan: ImportPlan) => { loaded: number; high: number } | null
   rows: Row[]
   history: HistoryEntry[] // newest first, all customers
   assignments: Record<string, Assignment>
@@ -488,30 +480,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const importCustomers: Store['importCustomers'] = useCallback(
     (fileName, plan) => {
-      if (!can.importData || plan.add.length + plan.update.length === 0) return null
+      if (!can.importData || plan.loaded.length === 0) return null
       const at = new Date().toISOString()
       const record: ImportRecord = {
         id: crypto.randomUUID(), staffId: user.id, fileName, at,
-        added: plan.add.map((c) => c.id), updated: plan.update.map((u) => u.before), skipped: plan.skipped, invalid: plan.invalid,
+        loaded: plan.loaded.length, added: plan.add.length, updated: plan.update.length, skipped: plan.skipped + plan.invalid,
       }
-      const high = [...plan.add, ...plan.update.map((u) => u.after)].filter((c) => analyzeCustomer(c, state.weights).priority === 'High').length
-      const parts = [plan.add.length ? `${plan.add.length} added` : '', plan.update.length ? `${plan.update.length} updated` : ''].filter(Boolean).join(', ')
-      dispatch({ type: 'import', plan, record, assigneeId: user.id, message: sysMessage(TEAM_THREAD, user.id, `${user.name} imported customers from ${fileName} (${parts}).`) })
+      const high = plan.loaded.filter((c) => analyzeCustomer(c, state.weights).priority === 'High').length
+      dispatch({ type: 'import', plan, record, assigneeId: user.id, message: sysMessage(TEAM_THREAD, user.id, `${user.name} loaded ${record.loaded} customers from ${fileName}.`) })
       setNow(Date.now())
-      return { id: record.id, added: plan.add.length, updated: plan.update.length, high }
+      return { loaded: record.loaded, high }
     },
     [can.importData, user.id, user.name, state.weights],
-  )
-
-  const undoImport: Store['undoImport'] = useCallback(
-    (importId) => {
-      const rec = state.imports.find((i) => i.id === importId)
-      if (!can.importData || !rec || latestImport(state.imports)?.id !== importId) return false
-      dispatch({ type: 'undoImport', importId, at: new Date().toISOString(), message: sysMessage(TEAM_THREAD, user.id, `${user.name} undid the import of ${rec.fileName}.`) })
-      setNow(Date.now())
-      return true
-    },
-    [can.importData, state.imports, user.id, user.name],
   )
 
   const markThreadRead = useCallback(
@@ -532,9 +512,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     customers: state.customers,
     customerName: (id) => state.customers.find((c) => c.id === id)?.name ?? id,
     imports: [...state.imports].reverse(),
-    undoableImport: latestImport(state.imports),
     importCustomers,
-    undoImport,
     rows,
     history,
     assignments: state.assignments,

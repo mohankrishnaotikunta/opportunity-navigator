@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { playbook, whatHappened, whyItMatters } from '../lib/copy'
+import { playbook } from '../lib/copy'
 import { portfolioAverages } from '../lib/analytics'
 import { timeAgo } from '../lib/format'
 import { DENIED_REASON } from '../lib/permissions'
 import { useStore } from '../lib/store'
 import type { Task } from '../lib/today'
-import type { Dimension } from '../lib/types'
 import { SIMULATED_NOTE, ThreadView } from './Chat'
 import { EscalateButton, EscalationBanner } from './Escalation'
 import { LikelihoodPanel } from './Likelihood'
@@ -13,9 +12,9 @@ import { Timeline } from './LogAndHistory'
 import { EmailButton, QuoteButton, QuoteCopy } from './QuoteAndEmail'
 import { QuickLog } from './QuickLog'
 import { ScoreBreakdown } from './ScoreBreakdown'
+import { BriefCard } from './BriefCard'
+import { JourneyTimeline } from './Journey'
 import { Avatar, btnPrimary, btnSecondary, Gate, LiveDot, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
-
-const DIM_LABEL: Record<Dimension, string> = { urgency: 'Urgency', intent: 'Intent', impact: 'Commercial impact' }
 
 function Block({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -83,7 +82,6 @@ export function DetailPanel({ customerId, task, onClose, onSuggestIdea }: { cust
   const a = row.analysis
   const c = a.customer
   const pb = playbook(a)
-  const total = (d: Dimension) => a.hits.filter((h) => h.dimension === d).reduce((s, h) => s + h.points, 0)
   const averages = portfolioAverages(rows.map((r) => r.analysis))
   const wTotal = weights.urgency + weights.intent + weights.impact
   const canMarkDone = !!task && task.doneMode !== 'none'
@@ -159,36 +157,12 @@ export function DetailPanel({ customerId, task, onClose, onSuggestIdea }: { cust
         )}
         <EscalationBanner row={row} />
 
-        {/* Body: two columns on desktop, each scrolls on its own */}
-        <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-2 lg:overflow-hidden">
-          <div className="space-y-4 p-4 sm:p-5 lg:overflow-y-auto" data-col="left">
-            <Block id="what" title="What happened"><p className="text-base leading-relaxed text-slate-900">{whatHappened(a)}</p></Block>
-            <Block id="matters" title="Why it matters"><p className="text-base leading-relaxed text-slate-900">{whyItMatters(a)}</p></Block>
-            <Block id="why-now" title="Why now">
-              <p className="mb-2 text-xs text-slate-600">Every rule that fired, with the points it added. Points add up to each score (capped at 100).</p>
-              {(['urgency', 'intent', 'impact'] as Dimension[]).map((d) => {
-                const hits = a.hits.filter((h) => h.dimension === d)
-                return (
-                  <div key={d} className="mb-3 last:mb-0">
-                    <div className="flex justify-between text-sm font-semibold text-slate-900">
-                      <span>{DIM_LABEL[d]}</span>
-                      <span className="tabular-nums">{a.scores[d]}{total(d) > 100 ? ` (${total(d)} capped)` : ''}</span>
-                    </div>
-                    {hits.length === 0 ? <p className="text-sm text-slate-600">No rules fired.</p> : (
-                      <ul className="mt-1 space-y-1">
-                        {hits.map((h) => (
-                          <li key={h.id} className="flex gap-2 text-sm">
-                            <span aria-hidden className="mt-0.5 text-emerald-600">✓</span>
-                            <span className="w-10 shrink-0 font-semibold tabular-nums text-indigo-700">+{h.points}</span>
-                            <span className="text-slate-900"><span className="font-medium">{h.label}.</span> <span className="text-slate-600">{h.detail}</span></span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
-            </Block>
+        {/* Body: summary and journey first, then suggested action beside the tabs */}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+          <BriefCard row={row} />
+          <JourneyTimeline analysis={a} />
+          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="space-y-4" data-col="left">
             <Block id="suggested" title="Suggested action">
               <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-indigo-800">Recommended</p>
@@ -207,13 +181,13 @@ export function DetailPanel({ customerId, task, onClose, onSuggestIdea }: { cust
             </Block>
           </div>
 
-          <div ref={rightRef} className="border-t border-slate-200 p-4 sm:p-5 lg:overflow-y-auto lg:border-l lg:border-t-0" data-col="right">
+          <div className="rounded-xl border border-slate-200 p-3" data-col="right">
             <div role="tablist" aria-label="Customer details" className="mb-3 flex flex-wrap gap-1 border-b border-slate-200">
               {tabs.map((t) => (
                 <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls="tab-body" onClick={() => switchTab(t.id)} className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${tab === t.id ? 'border-indigo-600 text-indigo-700' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>{t.label}</button>
               ))}
             </div>
-            <div role="tabpanel" id="tab-body" aria-labelledby={`tab-${tab}`}>
+            <div ref={rightRef} role="tabpanel" id="tab-body" aria-labelledby={`tab-${tab}`} className="lg:max-h-[26rem] lg:overflow-y-auto">
               {tab === 'likelihood' && <LikelihoodPanel likelihood={row.likelihood} />}
               {tab === 'scores' && (
                 <div>
@@ -240,6 +214,7 @@ export function DetailPanel({ customerId, task, onClose, onSuggestIdea }: { cust
               )}
               {tab === 'history' && <Timeline row={row} />}
             </div>
+          </div>
           </div>
         </div>
       </div>

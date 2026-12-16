@@ -1,3 +1,5 @@
+import { assessDrift, driftCounts } from '../lib/drift'
+import { DriftChip } from './Journey'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceArea, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
@@ -44,6 +46,8 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
   const lowValue = highValueLowLikelihood(rows)
   const highCount = (k: 'upgrade' | 'renew') => bands.find((b) => b.band === 'High')![k]
   const insights = generateInsights(rows)
+  const drift = driftCounts(analyses)
+  const drifting = analyses.filter((a) => assessDrift(a).state === 'Drifting')
   const team = teamPerformance({ staff, history, assignments, escalations, statuses: Object.fromEntries(rows.map((r) => [r.analysis.customer.id, r.status])) })
 
   const points = analyses.map((a) => ({
@@ -75,6 +79,24 @@ export function AnalyticsPage({ onOpen }: { onOpen: (id: string) => void }) {
         <h2 id="insights-h" className="text-sm font-semibold text-indigo-900">Key insights</h2>
         {insights.length === 0 ? <p className="mt-2 text-sm text-slate-600">No data to analyse.</p> : (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-800">{insights.map((t) => <li key={t}>{t}</li>)}</ul>
+        )}
+      </section>
+
+      <section aria-labelledby="drift-h" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="drift-h" className="text-sm font-semibold text-slate-900">Drifting customers: {drift.Drifting} of {analyses.length}</h2>
+          <p className="text-xs text-slate-600">{drift.Healthy} healthy · {drift.Cooling} cooling · {drift.Drifting} drifting</p>
+        </div>
+        <p className="text-xs text-slate-600">Drift looks at three things: whether maintenance has lapsed, how far behind the latest version they are, and whether they have been active. It uses no dates.</p>
+        {drifting.length === 0 ? <p className="mt-2 text-sm text-slate-700">No customer is drifting.</p> : (
+          <ul className="mt-2 divide-y divide-slate-100">
+            {drifting.map((a) => (
+              <li key={a.customer.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span><button type="button" onClick={() => onOpen(a.customer.id)} className="font-medium text-indigo-700 hover:underline">{a.customer.name}</button> <span className="text-slate-600">· {a.customer.licenses} licenses · {assessDrift(a).reason.slice('Drifting: '.length)}</span></span>
+                <DriftChip analysis={a} mini />
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

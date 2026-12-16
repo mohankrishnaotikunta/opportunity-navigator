@@ -14,8 +14,8 @@ const parseDate = (s: string) => {
   return new Date(y, m - 1, d).getTime()
 }
 
-/** Entries that represent real contact work (reassigning or opening a quote form is not outreach). */
-export const isTouch = (e: HistoryEntry) => e.type !== 'Reassigned' && e.type !== 'Quote opened' && !e.escalationId
+/** Entries that represent real contact work (reassigning, opening a quote form or jotting a note is not outreach). */
+export const isTouch = (e: HistoryEntry) => e.type !== 'Reassigned' && e.type !== 'Quote opened' && e.type !== 'Note added' && !e.escalationId
 
 export function deriveStatus(
   history: HistoryEntry[],

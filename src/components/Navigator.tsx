@@ -3,7 +3,8 @@ import { whyNow, playbook } from '../lib/copy'
 import { timeAgo } from '../lib/format'
 import { useStore, type Row } from '../lib/store'
 import type { EngagementStatus, OpportunityType } from '../lib/types'
-import { ImportButton } from './ImportWizard'
+import { UploadCustomers } from './UploadCustomers'
+import { DriftChip } from './Journey'
 import { ActivityFeed } from './ActivityFeed'
 import { BubbleMap, PipelineDonut } from './charts'
 import { LikelihoodMini } from './Likelihood'
@@ -52,6 +53,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
         <PriorityBadge priority={a.priority} score={a.scores.overall} />
         <TypeBadge type={a.opportunityType} />
         {row.escalation && <span className="inline-flex items-center rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800 ring-1 ring-inset ring-violet-200">⚑ Escalated</span>}
+        <DriftChip analysis={a} mini />
         <span className="ml-auto"><StatusChip status={row.status} /></span>
       </div>
       <div className="mt-2">
@@ -90,7 +92,7 @@ function Card({ row, onOpen }: { row: Row; onOpen: (id: string) => void }) {
   )
 }
 
-export function Navigator({ onOpen, onImport, initialStatus = null }: { onOpen: (id: string) => void; onImport: () => void; initialStatus?: EngagementStatus | null }) {
+export function Navigator({ onOpen, onToast, initialStatus = null }: { onOpen: (id: string) => void; onToast: (message: string) => void; initialStatus?: EngagementStatus | null }) {
   const { rows, user, can, staff } = useStore()
   const [type, setType] = useState<OpportunityType | ''>('')
   const [status, setStatus] = useState<EngagementStatus | null>(initialStatus)
@@ -135,7 +137,7 @@ export function Navigator({ onOpen, onImport, initialStatus = null }: { onOpen: 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900">Customers</h1>
-        <ImportButton onClick={onImport} />
+        <UploadCustomers onResult={onToast} />
       </div>
       <SummaryStrip rows={rows} />
       <div className="grid gap-4 lg:grid-cols-12">

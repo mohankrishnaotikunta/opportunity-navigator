@@ -93,20 +93,18 @@ export interface Staff {
   color: string
 }
 
-/** One customer-data import, kept so it can be shown in Activity and undone. */
+/** One customer-data upload, shown in Activity. */
 export interface ImportRecord {
   id: string
   staffId: string
   fileName: string
   at: string
-  /** Ids of customers this import created. */
-  added: string[]
-  /** Customers this import changed, as they were before. */
-  updated: Customer[]
+  /** Customers loaded: added plus updated plus unchanged. */
+  loaded: number
+  added: number
+  updated: number
+  /** Rows that could not be read or were repeats. */
   skipped: number
-  invalid: number
-  /** Set when the import was undone. */
-  undoneAt?: string
 }
 
 export const ACTION_TYPES = [
@@ -126,6 +124,7 @@ export type HistoryType =
   | LoggableAction
   | 'Quote opened'
   | 'Reassigned'
+  | 'Note added'
   | 'Escalation accepted'
   | 'Sent back with guidance'
   | 'Escalation resolved'

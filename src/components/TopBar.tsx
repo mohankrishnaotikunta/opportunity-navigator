@@ -7,7 +7,7 @@ import { ThemeToggle } from './ThemeToggle'
 import { ProfileMenu } from './ProfileMenu'
 import { LiveDot } from './ui'
 
-export function TopBar({ onToggleChat, chatOpen, onDropIdea, onOpenCustomer, onImport }: { onImport: () => void; onToggleChat: () => void; chatOpen: boolean; onDropIdea: () => void; onOpenCustomer: (id: string) => void }) {
+export function TopBar({ onToggleChat, chatOpen, onDropIdea, onOpenCustomer }: { onToggleChat: () => void; chatOpen: boolean; onDropIdea: () => void; onOpenCustomer: (id: string) => void }) {
   const { can, unread, user } = useStore()
   // On phones an open search takes the whole bar, so the other controls step aside.
   const [searching, setSearching] = useState(false)
@@ -42,7 +42,7 @@ export function TopBar({ onToggleChat, chatOpen, onDropIdea, onOpenCustomer, onI
           <ChatIcon size={20} />
           {unread.total > 0 && <span aria-hidden className="absolute -right-1.5 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">{unread.total}</span>}
         </button>
-        <span className={`flex ${away}`}><ProfileMenu onImport={onImport} /></span>
+        <span className={`flex ${away}`}><ProfileMenu /></span>
       </div>
       <p className="sr-only">Signed in as {user.name}, role {user.role}. {can.log ? '' : 'Read-only access.'}</p>
     </header>

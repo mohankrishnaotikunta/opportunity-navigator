@@ -8,6 +8,7 @@ import { changeSummary, doneToday, generateTasks, needLine, type Task, type Task
 import type { EngagementStatus } from '../lib/types'
 import { PipelineDonut } from './charts'
 import { CheckIcon } from './icons'
+import { DriftChip } from './Journey'
 import { QuickLog } from './QuickLog'
 import { Avatar, btnPrimary, btnSecondary, Gate, PRIORITY_STYLE } from './ui'
 
@@ -30,7 +31,8 @@ function Tile({ value, label, hint, tone, active, onClick }: { value: number; la
 }
 
 function TaskItem({ t, onOpen, onDone, onChat }: { t: Task; onOpen: (id: string, task?: Task) => void; onDone: (t: Task) => void; onChat: (thread: string) => void }) {
-  const { can } = useStore()
+  const { can, rows } = useStore()
+  const analysis = rows.find((r) => r.analysis.customer.id === t.customerId)?.analysis
   const open = () => (t.threadId && !t.customerId ? onChat(t.threadId) : t.customerId && (t.doneMode === 'read' ? onChat(t.threadId ?? t.customerId) : onOpen(t.customerId, t)))
   const openLabel = t.kind === 'escalation' ? 'Respond' : t.kind === 'mention' ? 'Reply' : 'Open'
   const canDone = t.doneMode !== 'none' && t.kind !== 'waiting'
@@ -49,6 +51,7 @@ function TaskItem({ t, onOpen, onDone, onChat }: { t: Task; onOpen: (id: string,
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
           {t.customerId && <span className="font-medium text-slate-800">{customerName(t.customerId)}</span>}
           {t.priority && <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${PRIORITY_STYLE[t.priority]}`}>{t.priority} priority</span>}
+          {analysis && <DriftChip analysis={analysis} mini />}
           {t.escalated && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">Escalated</span>}
           {t.minutes > 0 && <span>About {t.minutes} min</span>}
         </div>

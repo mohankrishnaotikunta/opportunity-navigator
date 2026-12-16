@@ -4,8 +4,7 @@ import { formatDateTime, timeAgo } from '../lib/format'
 import { historyText, useStore } from '../lib/store'
 import { ACTION_TYPES, type HistoryEntry, type Staff } from '../lib/types'
 import { isTouch } from '../lib/status'
-import { DENIED_REASON } from '../lib/permissions'
-import { Avatar, Gate, PriorityBadge, StatusChip, btnSecondary } from './ui'
+import { Avatar, PriorityBadge, StatusChip, btnSecondary } from './ui'
 
 const sel = 'mt-1 block rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800 shadow-sm'
 
@@ -76,7 +75,7 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
         <label className="text-xs font-medium text-slate-600">Action type
           <select className={sel} value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">All actions</option>
-            {[...ACTION_TYPES, 'Quote opened', 'Reassigned', 'Escalation accepted', 'Sent back with guidance', 'Escalation resolved'].map((t) => <option key={t}>{t}</option>)}
+            {[...ACTION_TYPES, 'Quote opened', 'Note added', 'Reassigned', 'Escalation accepted', 'Sent back with guidance', 'Escalation resolved'].map((t) => <option key={t}>{t}</option>)}
           </select></label>
         {(staffId || customerId || type) && <button type="button" className={btnSecondary} onClick={() => { setStaffId(''); setCustomerId(''); setType('') }}>Clear filters</button>}
         <p className="ml-auto text-sm text-slate-600" aria-live="polite">{filtered.length} of {history.length} entries</p>
@@ -88,27 +87,19 @@ export function ActivityPage({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-/** Customer-data imports: who, which file, how many. The newest can be undone. */
+/** Customer uploads: who, which file, how many. */
 function ImportLog() {
-  const { imports, undoableImport, undoImport, getStaff, now, can } = useStore()
+  const { imports, getStaff, now } = useStore()
   if (imports.length === 0) return null
   return (
     <section aria-labelledby="importlog-h">
-      <h2 id="importlog-h" className="mb-2 text-sm font-semibold text-slate-900">Customer imports</h2>
+      <h2 id="importlog-h" className="mb-2 text-sm font-semibold text-slate-900">Customer uploads</h2>
       <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-sm">
         {imports.map((i) => (
-          <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
-            <span>
-              <span className="font-semibold text-slate-800">{getStaff(i.staffId).name}</span> · Imported customers · <span className="font-medium">{i.fileName}</span>
-              <span className="text-slate-600"> · {i.added.length} added, {i.updated.length} updated, {i.skipped} skipped, {i.invalid} left out</span>
-              {i.undoneAt && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">Undone {timeAgo(i.undoneAt, now)}</span>}
-              <span className="block text-xs text-slate-500" title={formatDateTime(i.at)}>{timeAgo(i.at, now)}</span>
-            </span>
-            {undoableImport?.id === i.id && (
-              <Gate allowed={can.importData} reason={DENIED_REASON.importData}>
-                <button type="button" className={btnSecondary} onClick={() => undoImport(i.id)}>Undo import</button>
-              </Gate>
-            )}
+          <li key={i.id} className="px-4 py-2 text-sm">
+            <span className="font-semibold text-slate-800">{getStaff(i.staffId).name}</span> · Uploaded customers · <span className="font-medium">{i.fileName}</span>
+            <span className="text-slate-600"> · {i.loaded} loaded{i.skipped ? `, ${i.skipped} skipped` : ''}</span>
+            <span className="block text-xs text-slate-500" title={formatDateTime(i.at)}>{timeAgo(i.at, now)}</span>
           </li>
         ))}
       </ul>
