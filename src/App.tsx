@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigator } from './components/Navigator'
 import { Header } from './components/Header'
+import { DetailPanel } from './components/DetailPanel'
 
 export function useHash() {
   const [hash, setHash] = useState(() => window.location.hash || '#/')
@@ -15,6 +16,7 @@ export function useHash() {
 export default function App() {
   const hash = useHash()
   const [openId, setOpenId] = useState<string | null>(null)
+  const closePanel = useCallback(() => setOpenId(null), [])
 
   return (
     <div className="min-h-screen">
@@ -22,7 +24,7 @@ export default function App() {
       <Header hash={hash} />
       <main id="main" className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
         {hash === '#/' || hash === '' ? <Navigator onOpen={setOpenId} /> : null}
-        {openId && null}
+        {openId && <DetailPanel customerId={openId} onClose={closePanel} />}
       </main>
     </div>
   )

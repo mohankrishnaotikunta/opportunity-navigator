@@ -2,3 +2,4 @@ node_modules
 dist
 *.log
 .shot.mjs
+.shot2.mjs
