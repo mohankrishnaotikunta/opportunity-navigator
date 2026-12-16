@@ -1,9 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { timeAgo } from '../lib/format'
 import { playbook, whatHappened, whyItMatters } from '../lib/copy'
 import { useStore } from '../lib/store'
 import type { Dimension } from '../lib/types'
 import { LogForm, Timeline } from './LogAndHistory'
-import { Avatar, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
+import { DENIED_REASON } from '../lib/permissions'
+import { Avatar, Gate, LiveDot, PriorityBadge, ScoreBar, StatusChip, TypeBadge } from './ui'
 
 const DIM_LABEL: Record<Dimension, string> = { urgency: 'Urgency', intent: 'Intent', impact: 'Commercial impact' }
 
@@ -17,7 +19,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 }
 
 export function DetailPanel({ customerId, onClose }: { customerId: string; onClose: () => void }) {
-  const { rows, weights } = useStore()
+  const { rows, weights, can, staff, reassign, getStaff, now } = useStore()
   const row = rows.find((r) => r.analysis.customer.id === customerId)
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -82,7 +84,25 @@ export function DetailPanel({ customerId, onClose }: { customerId: string; onClo
               </p>
               <p className="mt-2 flex items-center gap-2 text-sm text-slate-700">
                 <Avatar staff={row.rep} /> Assigned to <span className="font-semibold">{row.rep.name}</span>
+                <LiveDot />
               </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                <Gate allowed={can.reassign} reason={DENIED_REASON.reassign}>
+                  <label className="flex items-center gap-2">
+                    Reassign to
+                    <select
+                      value={row.rep.id}
+                      onChange={(e) => reassign(c.id, e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800"
+                    >
+                      {staff.filter((s) => s.role !== 'Read-only (Exec)').map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  </label>
+                </Gate>
+                <span className="text-xs text-slate-500">
+                  {row.lastTouch ? `Last touched by ${getStaff(row.lastTouch.staffId).name}, ${timeAgo(row.lastTouch.at, now)}` : 'Not touched yet'}
+                </span>
+              </div>
             </div>
             <button ref={closeRef} type="button" onClick={onClose} aria-label="Close details" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100">✕</button>
           </div>

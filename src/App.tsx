@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigator } from './components/Navigator'
 import { Header } from './components/Header'
+import { ActivityPage, StaffProfile, TeamDashboard } from './components/Pages'
+import { useStore } from './lib/store'
 import { DetailPanel } from './components/DetailPanel'
 
 export function useHash() {
@@ -15,6 +17,7 @@ export function useHash() {
 
 export default function App() {
   const hash = useHash()
+  const { can } = useStore()
   const [openId, setOpenId] = useState<string | null>(null)
   const closePanel = useCallback(() => setOpenId(null), [])
 
@@ -23,7 +26,15 @@ export default function App() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">Skip to content</a>
       <Header hash={hash} />
       <main id="main" className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
-        {hash === '#/' || hash === '' ? <Navigator onOpen={setOpenId} /> : null}
+        {hash === '#/team' ? (
+          can.teamDashboard ? <TeamDashboard onOpen={setOpenId} /> : <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-700">The team dashboard is available to Sales Managers and Execs. Switch user in the header to see it. <a className="text-indigo-700 underline" href="#/">Back to Navigator</a></p>
+        ) : hash === '#/activity' ? (
+          <ActivityPage onOpen={setOpenId} />
+        ) : hash.startsWith('#/staff/') ? (
+          <StaffProfile staffId={hash.slice(8)} onOpen={setOpenId} />
+        ) : (
+          <Navigator onOpen={setOpenId} />
+        )}
         {openId && <DetailPanel customerId={openId} onClose={closePanel} />}
       </main>
     </div>
